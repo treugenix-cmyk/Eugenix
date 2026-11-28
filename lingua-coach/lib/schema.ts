@@ -10,7 +10,16 @@ export const settingsSchema = z.object({
 });
 export type Settings = z.infer<typeof settingsSchema>;
 export const defaults: Settings = {target:"English", native:"Русский", level:"B2", words:3, tasks:10, topic:"Случайная", strictness:"Обычная", advance:"Ручной", mode:"demo"};
-export const wordSchema = z.object({id:z.string().max(100), term:z.string().min(1).max(120), translation:z.string().max(240), example:z.string().max(600), language:z.enum(languages)});
+export const dictionaryTranslationSchema = z.object({
+  language:z.enum(["ru","en"]),
+  variants:z.array(z.object({text:z.string().trim().min(1).max(240),kind:z.enum(["translation","explanation"])})).min(1).max(8),
+});
+export type DictionaryTranslation = z.infer<typeof dictionaryTranslationSchema>;
+export const wordSchema = z.object({
+  id:z.string().max(100),term:z.string().min(1).max(120),translation:z.string().max(240),
+  example:z.string().max(600),language:z.enum(languages),
+  translationDetails:dictionaryTranslationSchema.optional(),
+});
 export const messageSchema = z.object({role:z.enum(["tutor","learner"]), text:z.string().max(6000)});
 export const tutorRequest = z.object({
   action:z.enum(["question","evaluate"]), settings:settingsSchema, topic:z.enum(topics),

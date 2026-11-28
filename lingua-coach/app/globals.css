@@ -291,3 +291,12 @@ td:first-child { min-width: 100px; }
 .dictionary-stats dt, .dictionary-footer small { color: var(--muted); }
 .dictionary-stats dd { margin: 0; font-weight: 700; }
 .dictionary-footer { margin-top: 5px; }
+
+.dictionary-lookup { margin-block: 5px; }
+.dictionary-variants { display: grid; gap: 3px; padding: 0; margin: 5px 0; list-style: none; }
+.dictionary-variants li { padding-inline-start: 8px; border-inline-start: 2px solid var(--line); }
+.dictionary-variants li > div { min-width: 0; }
+.dictionary-variants small { font-size: 11px; color: var(--muted); }
+.dictionary-proposal { margin-block: 8px; padding: 8px; border: 1px solid var(--line); border-radius: 8px; }
+.dictionary-proposal h4 { margin: 0; font-size: 14px; font-weight: 700; }
+.dictionary-proposal-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }

@@ -11,8 +11,8 @@ import { SessionSettings } from "./SessionSettings";
 import { StatisticsDashboard } from "./StatisticsDashboard";
 import { VocabularyManager } from "./VocabularyManager";
 import { VocabularyImport } from "./VocabularyImport";
-import { normalize } from "../lib/vocabulary";
-import type { Settings, Word } from "../lib/schema";
+import { applyWordTranslation, normalize } from "../lib/vocabulary";
+import type { DictionaryTranslation, Settings, Word } from "../lib/schema";
 import { sessionLanguage } from "../lib/voice-config";
 import { VoiceHistory, VoiceProvider, VoiceSettingsPanel, VoiceStatus, useVoice } from "./VoiceControls";
 
@@ -156,6 +156,16 @@ function TrainerContent() {
     return count;
   }
 
+  function updateDictionaryTranslation(original:Word,translation:DictionaryTranslation) {
+    let applied=false;
+    commit(previous=>{
+      const vocabulary=applyWordTranslation(previous.vocabulary,original,translation);
+      applied=vocabulary!==previous.vocabulary;
+      return applied ? {...previous,vocabulary} : previous;
+    });
+    return applied;
+  }
+
   const dark=store.theme==="dark";
   return <div className="app-shell" data-theme={store.theme}>
     <aside className="sidebar">
@@ -185,7 +195,7 @@ function TrainerContent() {
       }}/>}
       {section==="conversation" && (session ? <ConversationPanel key={session.id} session={session} draft={store.draft} busy={busy} error={error} onDraft={draft=>commit(value=>({...value,draft}))} onSend={submit} onNext={()=>void next()} onSkip={skip} onNew={()=>navigate("settings")}/> : <button className="button primary" onClick={()=>navigate("settings")}>Настроить первую сессию</button>)}
       {section==="vocabulary" && <VocabularyManager words={store.vocabulary} stats={store.stats} language={dictionaryLanguage ?? store.settings.target}
-        onChange={vocabulary=>commit(value=>({...value,vocabulary}))} onOpenImport={()=>navigate("import")}/>}
+        onChange={vocabulary=>commit(value=>({...value,vocabulary}))} onOpenImport={()=>navigate("import")} onTranslate={updateDictionaryTranslation}/>}
       {section==="import" && <VocabularyImport words={store.vocabulary} defaultLanguage={store.settings.target}
         onImport={addImportedWords} onOpenVocabulary={language=>{setDictionaryLanguage(language);navigate("vocabulary");}}/>}
       {section==="statistics" && <StatisticsDashboard store={store}/>}

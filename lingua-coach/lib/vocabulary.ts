@@ -1,4 +1,4 @@
-import { type Word } from "./schema";
+import { type DictionaryTranslation, type Word } from "./schema";
 
 const entries = [
  ["challenge","сложная задача, вызов","Starting a new career can be a challenge."],
@@ -36,6 +36,16 @@ export const seedWords: Word[] = entries.map(([term,translation,example], index)
 export type WordStats = {shown:number; success:number; failed:number; lastUsed:string | null};
 export const emptyStats: WordStats = {shown:0,success:0,failed:0,lastUsed:null};
 export const normalize = (text: string) => text.normalize("NFKC").trim().replace(/\s+/g," ").toLowerCase();
+
+export function setWordTranslation(word:Word,translation:DictionaryTranslation|undefined):Word {
+  const primary=translation?.variants.find(variant=>variant.kind==="translation") ?? translation?.variants[0];
+  return {...word,translation:primary?.text ?? "",translationDetails:translation};
+}
+
+export function applyWordTranslation(words:Word[],original:Word,translation:DictionaryTranslation):Word[] {
+  if (!words.includes(original)) return words;
+  return words.map(word=>word===original ? setWordTranslation(word,translation) : word);
+}
 
 export function chooseWords(words: Word[], stats: Record<string, WordStats>, count: number, recent: string[], random = Math.random) {
   const lastPosition = new Map(recent.map((id,index) => [id,index]));
