@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { BookOpen, ChartNoAxesColumnIncreasing, FileUp, FlaskConical, History, Languages, MessageCircle, MoreHorizontal, Moon, Plus, Settings2, Sparkles, Sun } from "lucide-react";
+import { BookOpen, ChartNoAxesColumnIncreasing, FileUp, FlaskConical, History, Languages, MessageCircle, MoreHorizontal, Moon, Settings2, Sparkles, Sun } from "lucide-react";
 import { AIService, submitAnswer } from "../lib/ai-service";
 import { settingsSchema } from "../lib/schema";
 import { advanceTask, begin, finish, initialStore, makeRequest, nextWords, prepareSession, skipTask, type Store } from "../lib/session";
@@ -201,14 +201,13 @@ function TrainerContent() {
       </details>
     </nav>
     <main className={`workspace ${section==="conversation"?"conversation-page":""}`}>
-      <header className="page-header">
+      {section!=="conversation" && <header className="page-header">
         <div className="breadcrumb"><Sparkles size={15}/><span>Тренировка</span><i/> <span>{tab.name}</span></div>
         <div className="page-heading">
-          <div><h1>{section==="conversation"?"Тренировка диалога":tab.name}</h1><p>{tab.description}</p></div>
-          {section==="conversation" && <button className="button new-session" disabled={!!busy} onClick={()=>navigate("settings")}><Plus size={17}/> Новая сессия</button>}
+          <div><h1>{tab.name}</h1><p>{tab.description}</p></div>
         </div>
-        {storageWarning && <div className="notice danger" role="alert">Хранилище браузера недоступно или заполнено. Последние изменения могут потеряться после обновления.</div>}
-      </header>
+      </header>}
+      {storageWarning && <div className="notice danger" role="alert">Хранилище браузера недоступно или заполнено. Последние изменения могут потеряться после обновления.</div>}
       <VoiceStatus/>
       {section==="history" && <VoiceHistory targetLanguage={sessionLanguage(store.settings.native)} onUse={text=>{
         commit(value=>({...value,draft:text.slice(0,4000)}));

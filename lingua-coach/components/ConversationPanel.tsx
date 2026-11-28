@@ -1,21 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowDown, BookOpen, Check, ChevronDown, CircleAlert, CornerDownLeft, Lightbulb, LoaderCircle, MessageCircle, Mic, Save, Send, SkipForward, Sparkles, Target, X } from "lucide-react";
-import { matchWord } from "../lib/demo";
+import { ArrowDown, Check, ChevronDown, CircleAlert, CornerDownLeft, LoaderCircle, Mic, Save, Send, SkipForward, Sparkles, X } from "lucide-react";
 import type { Evaluation, Message } from "../lib/schema";
 import type { Session, Target as TargetWord } from "../lib/session";
 import { sessionLanguage } from "../lib/voice-config";
 import { DictationStatus, SpeechButtons, SpokenText, useVoice, useVoiceState } from "./VoiceControls";
-
-export function ProgressBar({value,total,skipped}: {value:number;total:number;skipped:number}) {
-  return <div className="progress">
-    <div className="progress-label"><span>Прогресс сессии</span><strong>{value} <span>/ {total}</span></strong></div>
-    <div className="progress-track" role="progressbar" aria-label="Выполнено заданий" aria-valuenow={value} aria-valuemin={0} aria-valuemax={total}>
-      <i style={{width:`${value/total*100}%`}}/><i className="skipped" style={{width:`${skipped/total*100}%`}}/>
-    </div>
-  </div>;
-}
 
 export function ChatMessage({id,message,language,onFeedback}:{id:string;message:Message;language:string;onFeedback:(message:Message)=>void}) {
   const {saveText}=useVoice();
@@ -73,30 +63,20 @@ export function MessageInput({value,onChange,onSend,disabled,busy}:{value:string
   </form>;
 }
 
-const labels = {pending:"Не использовано",correct:"Засчитано",missing:"Пропущено",incorrect:"Проверьте контекст",found:"Найдено в ответе"};
+const labels = {pending:"Не проверено",correct:"Засчитано",missing:"Пропущено",incorrect:"Проверьте контекст"};
 
-export function VocabularyCard({target,draft,english}:{target:TargetWord;draft:string;english:boolean}) {
-  const [open,setOpen] = useState(false);
-  const found = target.status !== "correct" && !!matchWord(target.word.term,draft,english);
-  const state = found ? "found" : target.status;
-  return <article className={`word-card ${state}`}>
-    <div className="word-card-top"><span className="word-term">{target.word.term}</span><button className="icon example-button" aria-label={`Пример для ${target.word.term}`} aria-expanded={open} title="Пример употребления" onClick={()=>setOpen(!open)}><Lightbulb size={17}/></button></div>
-    <div className="translation">{target.word.translation || "Перевод не добавлен"}</div>
-    <div className="word-state">{state === "correct" ? <Check size={13}/> : <i/>}{labels[state]}</div>
-    {open && <div className="example">{target.word.example || "Пример пока не добавлен."}{target.explanation && <p>{target.explanation}</p>}</div>}
-  </article>;
+export function VocabularyCard({target}:{target:TargetWord}) {
+  return <li className={`word-card ${target.status}`}>
+    <span className="word-term">{target.word.term}</span>
+    <span className="sr-only"> — {labels[target.status]}</span>
+  </li>;
 }
 
-export function ActiveVocabularyPanel({session,draft}:{session:Session;draft:string}) {
-  const used = session.targets.filter(target=>target.status==="correct").length;
-  return <section className="vocabulary-panel" aria-labelledby="active-title">
-    <div className="vocab-heading">
-      <div className="section-icon"><BookOpen size={20}/></div><div><h2 id="active-title">Активный словарь</h2><p>Используйте эти слова в своём ответе.</p></div>
-      <div className="word-count"><Target size={15}/> {used} из {session.targets.length} слов</div>
-    </div>
-    <div className="word-grid" style={{"--columns":Math.min(session.targets.length,3)} as React.CSSProperties}>
-      {session.targets.map(target=><VocabularyCard key={`${session.recent.length}-${target.word.id}`} target={target} draft={draft} english={session.settings.target==="English"}/>)}
-    </div>
+export function ActiveVocabularyPanel({session}:{session:Session}) {
+  return <section className="vocabulary-panel" aria-label="Обязательные слова">
+    <ul className="word-grid" aria-live="polite" style={{"--columns":Math.min(session.targets.length,3)} as React.CSSProperties}>
+      {session.targets.map(target=><VocabularyCard key={target.word.id} target={target}/>)}
+    </ul>
   </section>;
 }
 
@@ -140,11 +120,10 @@ export function ConversationPanel({session,draft,busy,error,onDraft,onSend,onNex
   return <div className="training">
     <section className="conversation" aria-label="Диалог">
       <div className="conversation-header">
-        <div className="topic"><div className="section-icon"><MessageCircle size={21}/></div><div><div className="small-label">ТЕМА РАЗГОВОРА</div><h2>{session.topic}</h2></div></div>
-        <div className="session-summary">
-          <span className="session-language">{session.settings.target} · {session.settings.level}</span>
-          <ProgressBar value={session.completed} total={session.settings.tasks} skipped={session.skipped}/>
-        </div>
+        <details className="conversation-topic">
+          <summary><span>Тема разговора — </span><strong className="topic-name">{session.topic}</strong></summary>
+          <p>{session.topic}</p>
+        </details>
       </div>
       <div className="chat-scroll" ref={scroll}>
         <div className="task-divider"><span>Задание {item} из {session.settings.tasks}</span></div>
@@ -165,7 +144,7 @@ export function ConversationPanel({session,draft,busy,error,onDraft,onSend,onNex
         {session.phase==="finished" && <div className="finished"><span>Сессия завершена · Выполнено {session.completed} · Пропущено {session.skipped}</span><button className="button" onClick={onNew}>Новая сессия</button></div>}
       </div>
     </section>
-    <ActiveVocabularyPanel session={session} draft={draft}/>
+    <ActiveVocabularyPanel session={session}/>
     {feedback && <FeedbackModal message={feedback} onClose={()=>setFeedback(null)}/>}
   </div>;
 }
