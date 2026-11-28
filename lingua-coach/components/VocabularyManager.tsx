@@ -3,8 +3,9 @@
 import { useState } from "react";
 import { BookOpen, FileUp, Plus, Search, X } from "lucide-react";
 import { languages, type DictionaryTranslation, type Settings, type Word } from "../lib/schema";
-import { emptyStats, normalize, setWordTranslation, type WordStats } from "../lib/vocabulary";
+import { emptyStats, normalize, setWordTranslation, withWordExamples, type WordStats } from "../lib/vocabulary";
 import { DictionaryCard } from "./DictionaryCard";
+import { WordExampleFields } from "./WordExampleFields";
 
 export function VocabularyManager({words,stats,language,onChange,onOpenImport,onTranslate}:{words:Word[];stats:Record<string,WordStats>;language:Settings["target"];onChange:(words:Word[])=>void;onOpenImport:()=>void;onTranslate:(word:Word,translation:DictionaryTranslation)=>boolean}) {
   const [search,setSearch]=useState("");
@@ -26,7 +27,12 @@ export function VocabularyManager({words,stats,language,onChange,onOpenImport,on
     if (words.some(word=>word.id!==draft.id && word.language===draft.language && normalize(word.term)===normalize(term))) {
       setNotice("Такое слово уже есть в словаре.");return;
     }
-    const updated={...draft,term,translation:draft.translation.trim(),example:draft.example.trim()};
+    let updated={...draft,term,translation:draft.translation.trim(),example:draft.example.trim()};
+    try {
+      if (draft.examples) updated=withWordExamples(updated,draft.examples);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Не удалось сохранить примеры.");return;
+    }
     const variants=draft.translationDetails?.variants.map(variant=>({...variant,text:variant.text.trim()})).filter(variant=>variant.text);
     const item=draft.translationDetails
       ? setWordTranslation(updated,variants?.length ? {...draft.translationDetails,variants} : undefined)
@@ -54,9 +60,11 @@ export function VocabularyManager({words,stats,language,onChange,onOpenImport,on
             }})}/>
           </label>;
         }) : <label className="field">Перевод<input maxLength={240} value={draft.translation} onChange={event=>setDraft({...draft,translation:event.target.value})}/></label>}
-        <label className="field">Пример<input maxLength={600} value={draft.example} onChange={event=>setDraft({...draft,example:event.target.value})}/></label>
+        {!draft.examples && <label className="field">Пример<input maxLength={600} value={draft.example} onChange={event=>setDraft({...draft,example:event.target.value})}/></label>}
         <label className="field">Язык<select value={draft.language} onChange={event=>setDraft({...draft,language:event.target.value as Settings["target"]})}>{languages.map(item=><option key={item}>{item}</option>)}</select></label>
-      </div><button className="button primary" type="submit">Сохранить</button>
+      </div>
+      {draft.examples && <WordExampleFields examples={draft.examples} onChange={examples=>setDraft({...draft,examples})}/>}
+      <button className="button primary" type="submit">Сохранить</button>
     </form>}
     {notice && <p className="notice" role="status">{notice}</p>}
     {deleting && <div className="notice danger" role="alert"><span>Удалить «{deleting.term}»?</span><button className="button" onClick={()=>{onChange(words.filter(word=>word.id!==deleting.id));setDeleting(null);setEditing(false);}}>Удалить</button><button className="text-button" onClick={()=>setDeleting(null)}>Отмена</button></div>}

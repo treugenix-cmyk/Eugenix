@@ -1,4 +1,4 @@
-import { type DictionaryTranslation, type Word } from "./schema";
+import { type DictionaryTranslation, type Word, type WordExample } from "./schema";
 
 const entries = [
  ["challenge","сложная задача, вызов","Starting a new career can be a challenge."],
@@ -45,6 +45,13 @@ export function setWordTranslation(word:Word,translation:DictionaryTranslation|u
 export function applyWordTranslation(words:Word[],original:Word,translation:DictionaryTranslation):Word[] {
   if (!words.includes(original)) return words;
   return words.map(word=>word===original ? setWordTranslation(word,translation) : word);
+}
+
+export function withWordExamples(word:Word,examples:WordExample[]):Word {
+  const cleaned=examples.map(({text,translation})=>({text:text.trim(),translation:translation.trim()}));
+  if (cleaned.some(({text,translation})=>!text && translation)) throw new Error("Добавьте английское предложение к переводу примера.");
+  const filled=cleaned.filter(({text})=>text);
+  return {...word,example:filled[0]?.text ?? "",examples:filled.length ? filled : undefined};
 }
 
 export function chooseWords(words: Word[], stats: Record<string, WordStats>, count: number, recent: string[], random = Math.random) {

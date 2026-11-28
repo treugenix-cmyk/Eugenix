@@ -300,3 +300,16 @@ td:first-child { min-width: 100px; }
 .dictionary-proposal { margin-block: 8px; padding: 8px; border: 1px solid var(--line); border-radius: 8px; }
 .dictionary-proposal h4 { margin: 0; font-size: 14px; font-weight: 700; }
 .dictionary-proposal-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+
+.english-word-entry h3 { font-weight: 700; margin-bottom: 10px; }
+.word-entry-columns { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px 12px; }
+.word-entry-source .button { margin-top: 7px; }
+.word-example-fields { display: grid; gap: 8px; margin: 10px 0; }
+.word-example-fields legend { color: var(--muted); font-size: 14px; font-weight: 650; margin-bottom: 4px; }
+.word-example-fields .text-button { justify-self: start; }
+.word-examples { display: grid; gap: 6px; margin-block: 6px; color: var(--muted); font-size: 14px; }
+.word-examples li { display: grid; gap: 2px; overflow-wrap: anywhere; }
+.word-examples small { font-size: 12px; }
+@media (max-width: 560px) {
+  .word-entry-columns { grid-template-columns: minmax(0,1fr); }
+}

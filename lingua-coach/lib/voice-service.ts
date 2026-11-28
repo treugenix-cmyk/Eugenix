@@ -1,5 +1,5 @@
 import type { Voice } from "./voice-config";
-import { dictionaryTranslationSchema } from "./schema";
+import { dictionaryTranslationSchema, englishEntrySuggestionSchema } from "./schema";
 
 export type RecordingState = "idle" | "starting" | "recording" | "paused" | "processing";
 export type PlaybackState = "idle" | "loading" | "playing" | "paused";
@@ -119,6 +119,13 @@ export class VoiceService {
     const translation=dictionaryTranslationSchema.safeParse(await response.json());
     if (!translation.success) throw new Error("Не удалось прочитать варианты перевода.");
     return translation.data;
+  }
+
+  async suggestEnglishEntry(text:string,signal?:AbortSignal) {
+    const response=await sendJson({action:"dictionary-entry",text},signal);
+    const result=englishEntrySuggestionSchema.safeParse(await response.json());
+    if (!result.success) throw new Error("Не удалось прочитать перевод и примеры.");
+    return result.data;
   }
 
   async startRecording(language:string,onText:Capture["onText"]) {

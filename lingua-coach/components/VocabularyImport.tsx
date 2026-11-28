@@ -3,6 +3,7 @@
 import { useMemo, useRef, useState } from "react";
 import { BookOpen, ClipboardPaste, FileUp } from "lucide-react";
 import { languages, type Settings, type Word } from "../lib/schema";
+import { EnglishWordEntry } from "./EnglishWordEntry";
 import { importWords, previewImport, readTextImport, readVocabularyFile } from "../lib/vocabulary-import";
 
 type Source = {name:string; rows:Awaited<ReturnType<typeof readVocabularyFile>>};
@@ -63,6 +64,7 @@ export function VocabularyImport({words,defaultLanguage,onImport,onOpenVocabular
 
   return <section className="surface manager" aria-labelledby="import-title">
     <div className="section-heading"><div className="section-icon"><FileUp size={20}/></div><div><h2 id="import-title">Импорт слов</h2><p>Проверьте список перед добавлением в словарь.</p></div></div>
+    <EnglishWordEntry onImport={onImport} onOpenVocabulary={()=>onOpenVocabulary("English")}/>
     <label className="field import-language">Язык импортируемых слов<select value={language} onChange={event=>setLanguage(event.target.value as Settings["target"])}>
       {languages.map(item=><option key={item}>{item}</option>)}
     </select></label>

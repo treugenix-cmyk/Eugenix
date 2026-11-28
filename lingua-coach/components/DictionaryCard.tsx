@@ -88,7 +88,11 @@ export function DictionaryCard({word,stats,onEdit,onDelete,onTranslate}:Props) {
         <button type="button" className="button" onClick={()=>setProposal(null)}>Оставить прежний</button>
       </div>
     </div>}
-    {word.example && <p className="dictionary-example" lang={spokenLanguage}>{word.example}</p>}
+    {word.examples ? <ul className="word-examples">
+      {word.examples.map(({text,translation},index)=><li key={index}>
+        <span lang="en">{text}</span>{translation && <small lang="ru">{translation}</small>}
+      </li>)}
+    </ul> : word.example && <p className="dictionary-example" lang={spokenLanguage}>{word.example}</p>}
     <dl className="dictionary-stats">
       <div><dt>Показы</dt><dd>{stats.shown}</dd></div>
       <div><dt>Успешно</dt><dd>{stats.success}</dd></div>

@@ -15,10 +15,20 @@ export const dictionaryTranslationSchema = z.object({
   variants:z.array(z.object({text:z.string().trim().min(1).max(240),kind:z.enum(["translation","explanation"])})).min(1).max(8),
 });
 export type DictionaryTranslation = z.infer<typeof dictionaryTranslationSchema>;
+const wordExampleSchema = z.object({
+  text:z.string().trim().min(1).max(240),translation:z.string().trim().max(240),
+});
+export type WordExample = z.infer<typeof wordExampleSchema>;
+export const englishEntrySuggestionSchema = z.object({
+  translation:z.string().trim().min(1).max(240),
+  examples:z.array(wordExampleSchema.extend({translation:z.string().trim().min(1).max(240)})).min(2).max(3),
+});
+export type EnglishEntrySuggestion = z.infer<typeof englishEntrySuggestionSchema>;
 export const wordSchema = z.object({
   id:z.string().max(100),term:z.string().min(1).max(120),translation:z.string().max(240),
   example:z.string().max(600),language:z.enum(languages),
   translationDetails:dictionaryTranslationSchema.optional(),
+  examples:z.array(wordExampleSchema).min(1).max(3).optional(),
 });
 export const messageSchema = z.object({role:z.enum(["tutor","learner"]), text:z.string().max(6000)});
 export const tutorRequest = z.object({
