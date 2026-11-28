@@ -42,7 +42,7 @@ h1, h2, h3, p { margin: 0; }
 .theme-button { margin: 0; }
 
 .workspace { margin: 0 auto; width: min(100%, 1350px); padding: 27px clamp(24px,4vw,62px) 25px; }
-.conversation-page { height: 100dvh; display: flex; flex-direction: column; min-height: 600px; }
+.conversation-page { display: flex; flex-direction: column; min-height: 100dvh; }
 .breadcrumb { display: flex; align-items: center; gap: 9px; color: var(--muted); font-size: 13px; margin-bottom: 16px; }
 .breadcrumb svg { color: var(--accent); }
 .breadcrumb i { height: 3px; width: 3px; background: var(--dim); border-radius: 50%; }
@@ -74,7 +74,7 @@ h1, h2, h3, p { margin: 0; }
 .progress-track { height: 6px; border-radius: 5px; overflow: hidden; background: var(--line); display: flex; }
 .progress-track i { background: var(--accent-strong); transition: width .25s ease; }
 .progress-track i.skipped { background: var(--dim); }
-.chat-scroll { overflow-y: auto; flex: 1; min-height: 0; overscroll-behavior-y: contain; scrollbar-color: var(--line) transparent; padding: 15px 22px 4px; }
+.chat-scroll { overflow-y: auto; flex: 1; block-size: 0; min-block-size: max(13rem, 34dvh); overscroll-behavior-y: contain; scrollbar-color: var(--line) transparent; padding: 15px 22px 4px; }
 .task-divider { display: flex; align-items: center; gap: 14px; color: var(--dim); font-size: 12px; white-space: nowrap; }
 .task-divider::before, .task-divider::after { content: ""; height: 1px; flex: 1; background: var(--line); }
 .messages { padding-top: 18px; display: flex; flex-direction: column; gap: 15px; }
@@ -183,20 +183,29 @@ td:first-child { min-width: 100px; }
   .brand-mark { width: 34px; height: 34px; border-radius: 8px; }
   .brand-mark svg { width: 19px; }
   .brand > div:nth-child(2), .nav-caption, .mode-card, .theme-button span { display: none; }
-  .sidebar nav { display: flex; gap: 2px; }
+  .sidebar nav { display: flex; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
   .nav-item { gap: 4px; margin: 0; min-height: 36px; padding: 5px 6px; font-size: 11px; }
   .nav-item svg { width: 15px; }
   .sidebar-bottom { margin-top: 0; }
   .workspace { padding: 13px 11px 12px; }
-  .conversation-page { height: calc(100dvh - 49px); min-height: 530px; }
+  .conversation-page { min-height: 0; }
   .page-header { margin-bottom: 12px; }
   .breadcrumb { margin-bottom: 6px; font-size: 11px; }
   .page-heading h1 { font-size: 24px; }
   .page-heading p { margin-top: 4px; font-size: 13px; }
   .new-session { padding: 5px 7px; font-size: 12px; min-height: 33px; }
   .new-session svg { width: 13px; }
+  .conversation-page .page-heading {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 8px;
+  }
+  .conversation-page .page-heading > div { display: contents; }
+  .conversation-page .page-heading p { grid-column: 1 / -1; grid-row: 2; }
+  .training, .conversation, .chat-controls { flex: none; }
   .training { gap: 8px; }
   .conversation-header, .vocabulary-panel { padding: 10px; }
+  .chat-scroll { flex: none; }
   .chat-scroll, .chat-controls { padding-inline: 10px; }
   .conversation-header .section-icon { display: none; }
   .topic h2 { font-size: 15px; }
@@ -204,6 +213,7 @@ td:first-child { min-width: 100px; }
   .progress-label { font-size: 10px; }
   .message-content { max-width: 86%; }
   .bubble { padding: 8px 10px; font-size: 14px; }
+  .vocabulary-panel { max-height: none; }
   .vocab-heading { gap: 6px; margin-bottom: 8px; }
   .vocab-heading .section-icon { width: 32px; height: 32px; }
   .vocab-heading .section-icon svg { width: 16px; }
@@ -211,7 +221,7 @@ td:first-child { min-width: 100px; }
   .vocab-heading p { font-size: 11px; }
   .word-count { padding: 4px 5px; font-size: 10px; }
   .word-count svg { display: none; }
-  .word-grid { gap: 5px; }
+  .word-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 125px), 1fr)); gap: 6px; }
   .word-card { padding: 6px; }
   .word-term { font-size: 13px; }
   .translation, .word-state { font-size: 10px; }
