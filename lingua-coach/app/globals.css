@@ -239,3 +239,31 @@ td:first-child { min-width: 100px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; }
 }
+
+.voice-settings { margin-top: 15px; }
+.voice-note { color: var(--muted); font-size: 14px; }
+.voice-note svg { display: inline-block; vertical-align: middle; }
+.voice-error { flex-shrink: 0; justify-content: space-between; margin: 0 0 10px; }
+.voice-settings input[type="range"] { accent-color: var(--accent); padding-inline: 0; }
+.speech-buttons, .message-voice, .composer-voice-tools, .dictation-status {
+  display: flex; align-items: center; gap: 3px;
+}
+.speech-buttons { flex: none; }
+.message-voice { justify-content: start; }
+.learner .message-voice { justify-content: end; }
+.composer-voice-tools .keyboard { flex: 1; margin-top: 0; }
+.mic-button { color: var(--accent); width: 36px; height: 39px; }
+.dictation-status { gap: 7px; color: var(--muted); min-height: 34px; font-size: 13px; }
+.dictation-status .speech-buttons { margin-inline-start: auto; }
+.voice-wave { display: inline-flex; gap: 2px; align-items: center; height: 20px; color: var(--red); }
+.voice-wave i { display: block; width: 3px; border-radius: 3px; background: currentColor; transition: height .12s; }
+.voice-history-entry { border-top: 1px solid var(--line); padding: 12px 0; }
+.voice-text { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.voice-translation { border-radius: 8px; padding: 8px; margin-top: 8px; background: var(--inset); }
+.voice-history-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 10px; }
+.voice-history-actions select { min-height: 40px; }
+.spoken-word { color: var(--accent-ink); background: var(--accent); border-radius: 3px; }
+@media (max-width: 720px) {
+  .composer-voice-tools .keyboard { visibility: hidden; }
+  .sidebar nav .nav-item { width: auto; flex-shrink: 0; }
+}

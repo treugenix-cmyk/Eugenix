@@ -10,10 +10,12 @@ for (const file of await readdir(staticRoot, { recursive:true, withFileTypes:tru
   const path = join(file.parentPath, file.name);
   assets["/_next/static/" + path.slice(staticRoot.length + 1)] = [types[extname(file.name)], (await readFile(path)).toString("base64")];
 }
+assets["/voice-capture.js"] = [types[".js"], (await readFile("public/voice-capture.js")).toString("base64")];
 await mkdir("dist/server", {recursive:true});
 await build({
   stdin:{resolveDir:process.cwd(),contents:`
     import { handleTutor, tutorStatus } from "./lib/tutor-server.ts";
+    import { handleVoice } from "./lib/voice-server.ts";
     const assets = ${JSON.stringify(assets)};
     export default {
       async fetch(request, env) {
@@ -23,13 +25,17 @@ await build({
           if (request.method === "POST") return handleTutor(request, env);
           return new Response(null, { status: 405, headers: { Allow: "GET, POST" } });
         }
+        if (path === "/api/voice") {
+          if (request.method === "POST") return handleVoice(request, env.OPENAI_API_KEY);
+          return new Response(null, { status: 405, headers: { Allow: "POST" } });
+        }
         const asset = Object.hasOwn(assets, path) ? assets[path] : null;
         if (!asset) return new Response("Not found", { status: 404 });
         if (!["GET", "HEAD"].includes(request.method)) return new Response(null, { status: 405 });
         const [type, base64] = asset;
         const body = request.method === "HEAD" ? null : Uint8Array.from(atob(base64), char => char.charCodeAt(0));
         return new Response(body, { headers: {
-          "Content-Type": type, "Cache-Control": path === "/" ? "no-cache" : "public, max-age=31536000, immutable"
+          "Content-Type": type, "Cache-Control": path.startsWith("/_next/static/") ? "public, max-age=31536000, immutable" : "no-cache"
         }});
       }
     };

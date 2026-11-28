@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { BookOpen, ChartNoAxesColumnIncreasing, FlaskConical, Languages, MessageCircle, Moon, Plus, Settings2, Sparkles, Sun } from "lucide-react";
+import { BookOpen, ChartNoAxesColumnIncreasing, FlaskConical, History, Languages, MessageCircle, Moon, Plus, Settings2, Sparkles, Sun } from "lucide-react";
 import { AIService, submitAnswer } from "../lib/ai-service";
 import { settingsSchema } from "../lib/schema";
 import { advanceTask, begin, finish, initialStore, makeRequest, nextWords, prepareSession, skipTask, type Store } from "../lib/session";
@@ -10,11 +10,14 @@ import { ConversationPanel } from "./ConversationPanel";
 import { SessionSettings } from "./SessionSettings";
 import { StatisticsDashboard } from "./StatisticsDashboard";
 import { VocabularyManager } from "./VocabularyManager";
+import { sessionLanguage } from "../lib/voice-config";
+import { VoiceHistory, VoiceProvider, VoiceSettingsPanel, VoiceStatus, useVoice } from "./VoiceControls";
 
 const sections = [
   {id:"conversation",name:"Диалог",icon:MessageCircle,description:"Практикуйтесь в живом диалоге и переводите знакомые слова в активный словарь."},
   {id:"vocabulary",name:"Словарь",icon:BookOpen,description:"Соберите слова и выражения, которые хотите использовать в разговоре."},
   {id:"statistics",name:"Статистика",icon:ChartNoAxesColumnIncreasing,description:"Следите за прогрессом и возвращайтесь к сложным словам."},
+  {id:"history",name:"История",icon:History,description:"Прослушивайте сохранённые тексты и переводите их."},
   {id:"settings",name:"Настройки",icon:Settings2,description:"Выберите язык, уровень и темп тренировки."},
 ] as const;
 type Section = typeof sections[number]["id"];
@@ -37,6 +40,11 @@ function describeError(error:unknown) {
 }
 
 export default function Trainer() {
+  return <VoiceProvider><TrainerContent/></VoiceProvider>;
+}
+
+function TrainerContent() {
+  const {service}=useVoice();
   const store=useSyncExternalStore(subscribe,getStore,getServerStore);
   const [section,setSection]=useState<Section>("conversation");
   const [available,setAvailable]=useState(false);
@@ -59,7 +67,7 @@ export default function Trainer() {
     subscribers.forEach(listener=>listener());
   },[]);
 
-  function navigate(next:Section) {setSection(next);setError("");}
+  function navigate(next:Section) {service.cancelRecording();service.stopSpeech();setSection(next);setError("");}
 
   const run=useCallback(async (label:string,action:()=>Promise<void>)=>{
     if (locked.current) return;
@@ -148,10 +156,15 @@ export default function Trainer() {
         </div>
         {storageWarning && <div className="notice danger" role="alert">Хранилище браузера недоступно или заполнено. Последние изменения могут потеряться после обновления.</div>}
       </header>
+      <VoiceStatus/>
+      {section==="history" && <VoiceHistory targetLanguage={sessionLanguage(store.settings.native)} onUse={text=>{
+        commit(value=>({...value,draft:text.slice(0,4000)}));
+        navigate("conversation");
+      }}/>}
       {section==="conversation" && (session ? <ConversationPanel key={session.id} session={session} draft={store.draft} busy={busy} error={error} onDraft={draft=>commit(value=>({...value,draft}))} onSend={submit} onNext={()=>void next()} onSkip={skip} onNew={()=>navigate("settings")}/> : <button className="button primary" onClick={()=>navigate("settings")}>Настроить первую сессию</button>)}
       {section==="vocabulary" && <VocabularyManager words={store.vocabulary} stats={store.stats} language={store.settings.target} onChange={vocabulary=>commit(value=>({...value,vocabulary}))}/>}
       {section==="statistics" && <StatisticsDashboard store={store}/>}
-      {section==="settings" && <SessionSettings value={store.settings} onChange={settings=>commit(value=>({...value,settings}))} onStart={start} available={available} busy={busy} error={error}/>}
+      {section==="settings" && <><SessionSettings value={store.settings} onChange={settings=>commit(value=>({...value,settings}))} onStart={start} available={available} busy={busy} error={error}/><VoiceSettingsPanel/></>}
     </main>
   </div>;
 }
