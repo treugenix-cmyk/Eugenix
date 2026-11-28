@@ -268,3 +268,26 @@ td:first-child { min-width: 100px; }
   .composer-voice-tools .keyboard { visibility: hidden; }
   .sidebar nav .nav-item { width: auto; flex-shrink: 0; }
 }
+
+.import-language { max-width: 280px; margin-bottom: 14px; }
+.import-sources, .dictionary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 12px; }
+.import-sources .management-form { margin-bottom: 10px; }
+.import-sources h3, .import-preview h3 { font-weight: 700; overflow-wrap: anywhere; }
+.import-sources p { margin: 4px 0 10px; color: var(--muted); font-size: 13px; }
+.import-sources form > button { margin-top: 9px; }
+.import-preview .table-scroll { margin-top: 8px; }
+.import-preview td { max-width: 240px; overflow-wrap: anywhere; }
+.import-new { color: var(--green); }
+.import-duplicate { color: var(--muted); }
+.import-error { color: var(--red); }
+.dictionary-card { min-width: 0; padding: 13px; background: var(--inset); border: 1px solid var(--line); border-radius: 11px; }
+.dictionary-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.dictionary-row h3 { font-size: 17px; font-weight: 720; }
+.dictionary-row h3, .dictionary-row p, .dictionary-example { overflow-wrap: anywhere; min-width: 0; }
+.dictionary-translation, .dictionary-example { color: var(--muted); font-size: 14px; }
+.dictionary-example { margin: 5px 0; }
+.dictionary-stats { display: flex; flex-wrap: wrap; gap: 7px 13px; padding-top: 8px; margin-top: 9px; border-top: 1px solid var(--line); }
+.dictionary-stats div { display: flex; align-items: baseline; gap: 4px; font-size: 12px; }
+.dictionary-stats dt, .dictionary-footer small { color: var(--muted); }
+.dictionary-stats dd { margin: 0; font-weight: 700; }
+.dictionary-footer { margin-top: 5px; }

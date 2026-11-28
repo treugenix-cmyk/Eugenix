@@ -1,4 +1,4 @@
-import { type Settings, type Word } from "./schema";
+import { type Word } from "./schema";
 
 const entries = [
  ["challenge","сложная задача, вызов","Starting a new career can be a challenge."],
@@ -36,42 +36,6 @@ export const seedWords: Word[] = entries.map(([term,translation,example], index)
 export type WordStats = {shown:number; success:number; failed:number; lastUsed:string | null};
 export const emptyStats: WordStats = {shown:0,success:0,failed:0,lastUsed:null};
 export const normalize = (text: string) => text.normalize("NFKC").trim().replace(/\s+/g," ").toLowerCase();
-
-function readCSV(text: string, separator: string) {
-  const rows: string[][] = [];
-  let row: string[] = [];
-  let value = "";
-  let quoted = false;
-  for (let i = 0; i < text.length; i++) {
-    const char = text[i];
-    if (char === '"' && quoted && text[i+1] === '"') { value += '"'; i++; }
-    else if (char === '"' && (quoted || !value.trim())) quoted = !quoted;
-    else if (char === separator && !quoted) { row.push(value.trim()); value = ""; }
-    else if (char === "\n" && !quoted) { rows.push([...row,value.trim()]); row = []; value = ""; }
-    else value += char;
-  }
-  rows.push([...row,value.trim()]);
-  return rows;
-}
-
-export function parseImport(input: string, existing: Word[], language: Settings["target"], csv = false) {
-  const text = input.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
-  const firstLine = text.split("\n").find(line => line.trim()) ?? "";
-  const unquoted = firstLine.replace(/"(?:[^"]|"")*"/g, "");
-  const delimiter = unquoted.includes("\t") ? "\t" : unquoted.includes(";") ? ";" : ",";
-  const rows = csv || delimiter === "\t" ? readCSV(text, delimiter) : text.split("\n").map(line => line.split(/\s*[—–]\s*|\s+-\s+/, 2));
-  const seen = new Set(existing.filter(word => word.language === language).map(word => normalize(word.term)));
-  const imported: Word[] = [];
-  for (const [index, [rawTerm, translation = "", example = ""]] of rows.entries()) {
-    const term = rawTerm.trim().replace(/\s+/g, " ");
-    const key = normalize(term);
-    if (!key || seen.has(key) || term.length > 120) continue;
-    if (index === 0 && /^(word|term|слово|выражение)$/i.test(key) && /^(translation|перевод)$/i.test(translation)) continue;
-    seen.add(key);
-    imported.push({id:crypto.randomUUID(),term,translation:translation.slice(0,240),example:example.slice(0,600),language});
-  }
-  return imported;
-}
 
 export function chooseWords(words: Word[], stats: Record<string, WordStats>, count: number, recent: string[], random = Math.random) {
   const lastPosition = new Map(recent.map((id,index) => [id,index]));

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { BookOpen, ChartNoAxesColumnIncreasing, FlaskConical, History, Languages, MessageCircle, Moon, Plus, Settings2, Sparkles, Sun } from "lucide-react";
+import { BookOpen, ChartNoAxesColumnIncreasing, FileUp, FlaskConical, History, Languages, MessageCircle, Moon, Plus, Settings2, Sparkles, Sun } from "lucide-react";
 import { AIService, submitAnswer } from "../lib/ai-service";
 import { settingsSchema } from "../lib/schema";
 import { advanceTask, begin, finish, initialStore, makeRequest, nextWords, prepareSession, skipTask, type Store } from "../lib/session";
@@ -10,12 +10,16 @@ import { ConversationPanel } from "./ConversationPanel";
 import { SessionSettings } from "./SessionSettings";
 import { StatisticsDashboard } from "./StatisticsDashboard";
 import { VocabularyManager } from "./VocabularyManager";
+import { VocabularyImport } from "./VocabularyImport";
+import { normalize } from "../lib/vocabulary";
+import type { Settings, Word } from "../lib/schema";
 import { sessionLanguage } from "../lib/voice-config";
 import { VoiceHistory, VoiceProvider, VoiceSettingsPanel, VoiceStatus, useVoice } from "./VoiceControls";
 
 const sections = [
   {id:"conversation",name:"Диалог",icon:MessageCircle,description:"Практикуйтесь в живом диалоге и переводите знакомые слова в активный словарь."},
   {id:"vocabulary",name:"Словарь",icon:BookOpen,description:"Соберите слова и выражения, которые хотите использовать в разговоре."},
+  {id:"import",name:"Импорт",icon:FileUp,description:"Загрузите файл со словами или вставьте список."},
   {id:"statistics",name:"Статистика",icon:ChartNoAxesColumnIncreasing,description:"Следите за прогрессом и возвращайтесь к сложным словам."},
   {id:"history",name:"История",icon:History,description:"Прослушивайте сохранённые тексты и переводите их."},
   {id:"settings",name:"Настройки",icon:Settings2,description:"Выберите язык, уровень и темп тренировки."},
@@ -47,6 +51,7 @@ function TrainerContent() {
   const {service}=useVoice();
   const store=useSyncExternalStore(subscribe,getStore,getServerStore);
   const [section,setSection]=useState<Section>("conversation");
+  const [dictionaryLanguage,setDictionaryLanguage]=useState<Settings["target"]>();
   const [available,setAvailable]=useState(false);
   const [busy,setBusy]=useState("");
   const [error,setError]=useState("");
@@ -134,6 +139,23 @@ function TrainerContent() {
     void next();
   }
 
+  function addImportedWords(candidates:Word[]) {
+    let count=0;
+    commit(previous=>{
+      const key=(word:Word)=>JSON.stringify([word.language,normalize(word.term)]);
+      const seen=new Set(previous.vocabulary.map(key));
+      const added=candidates.filter(word=>{
+        const normalized=key(word);
+        if (seen.has(normalized)) return false;
+        seen.add(normalized);
+        return true;
+      });
+      count=added.length;
+      return added.length ? {...previous,vocabulary:[...previous.vocabulary,...added]} : previous;
+    });
+    return count;
+  }
+
   const dark=store.theme==="dark";
   return <div className="app-shell" data-theme={store.theme}>
     <aside className="sidebar">
@@ -162,7 +184,10 @@ function TrainerContent() {
         navigate("conversation");
       }}/>}
       {section==="conversation" && (session ? <ConversationPanel key={session.id} session={session} draft={store.draft} busy={busy} error={error} onDraft={draft=>commit(value=>({...value,draft}))} onSend={submit} onNext={()=>void next()} onSkip={skip} onNew={()=>navigate("settings")}/> : <button className="button primary" onClick={()=>navigate("settings")}>Настроить первую сессию</button>)}
-      {section==="vocabulary" && <VocabularyManager words={store.vocabulary} stats={store.stats} language={store.settings.target} onChange={vocabulary=>commit(value=>({...value,vocabulary}))}/>}
+      {section==="vocabulary" && <VocabularyManager words={store.vocabulary} stats={store.stats} language={dictionaryLanguage ?? store.settings.target}
+        onChange={vocabulary=>commit(value=>({...value,vocabulary}))} onOpenImport={()=>navigate("import")}/>}
+      {section==="import" && <VocabularyImport words={store.vocabulary} defaultLanguage={store.settings.target}
+        onImport={addImportedWords} onOpenVocabulary={language=>{setDictionaryLanguage(language);navigate("vocabulary");}}/>}
       {section==="statistics" && <StatisticsDashboard store={store}/>}
       {section==="settings" && <><SessionSettings value={store.settings} onChange={settings=>commit(value=>({...value,settings}))} onStart={start} available={available} busy={busy} error={error}/><VoiceSettingsPanel target={store.settings.target}/></>}
     </main>

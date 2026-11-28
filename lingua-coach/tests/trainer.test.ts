@@ -5,7 +5,8 @@ import { submitAnswer } from "../lib/ai-service";
 import { defaults, topics } from "../lib/schema";
 import { advanceTask, finish, initialStore, makeRequest, nextWords, prepareSession, recordAnswer, skipTask, type Store } from "../lib/session";
 import { StorageService } from "../lib/storage";
-import { chooseWords, emptyStats, parseImport, seedWords } from "../lib/vocabulary";
+import { importWords, previewImport, readTextImport } from "../lib/vocabulary-import";
+import { chooseWords, emptyStats, seedWords } from "../lib/vocabulary";
 
 const first = "Learning English was a big challenge for me, but I managed to overcome my fear of speaking.";
 const last = "Eventually, regular conversations helped me become more confident.";
@@ -19,6 +20,8 @@ function respond(store:Store,answer:string) {
 afterEach(()=>{vi.unstubAllGlobals();vi.unstubAllEnvs();});
 
 describe("словарь и проверка слов",()=>{
+  const parseImport=(text:string,existing:Store["vocabulary"],language:Store["settings"]["target"],csv=false)=>
+    importWords(previewImport(readTextImport(text,csv?"csv":"txt"),existing,language),language);
   it("импортирует выражения, перевод и кавычки в CSV, удаляет пустые и дубли",()=>{
     expect(parseImport(" Overcome \n\n keep in touch — поддерживать связь\n KEEP IN TOUCH \n on purpose ",seedWords,"English").map(word=>[word.term,word.translation])).toEqual([["keep in touch","поддерживать связь"],["on purpose",""]]);
     expect(parseImport('\uFEFFword;translation;example\r\n"make sense";"иметь смысл; быть понятным";"Does it ""make sense""?"',[],"English",true)[0]).toMatchObject({term:"make sense",translation:"иметь смысл; быть понятным",example:'Does it "make sense"?'});

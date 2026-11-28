@@ -104,7 +104,7 @@ export function VoiceSettingsPanel({target}:{target:Settings["target"]}) {
   </section>;
 }
 
-export function SpeechButtons({id,text,language="auto",preview=false}:{id:string;text:string;language?:string;preview?:boolean}) {
+export function SpeechButtons({id,text,language="auto",preview=false,label="Озвучить текст"}:{id:string;text:string;language?:string;preview?:boolean;label?:string}) {
   const {service}=useVoice();
   const {recording,playingId,lastPlayedId,playback}=useVoiceState();
   const active=playingId===id;
@@ -112,7 +112,7 @@ export function SpeechButtons({id,text,language="auto",preview=false}:{id:string
   const paused=active && playback==="paused";
   const disabled=recording!=="idle" || !text.trim();
   const loading=active && playback==="loading";
-  const actionLabel=playing ? "Пауза озвучивания" : paused ? "Продолжить озвучивание" : preview ? "Прослушать пример" : "Озвучить текст";
+  const actionLabel=playing ? "Пауза озвучивания" : paused ? "Продолжить озвучивание" : preview ? "Прослушать пример" : label;
   return <span className="speech-buttons">
     <button type="button" className={preview?"button":"icon"} aria-label={actionLabel} title={actionLabel}
       disabled={disabled || loading} onClick={()=>{
