@@ -46,13 +46,13 @@ describe("голос",()=>{
     expect(await (await handleVoice(jsonRequest({action:"translate",text:"Goedemorgen!",language:"de"}),"test")).json()).toEqual({language:"de",text:"Guten Morgen!"});
   });
 
-  it("озвучивает текст выбранным голосом без раскрытия ключа",async()=>{
+  it.each(["onyx","alloy","coral","echo","shimmer"])("озвучивает текст голосом %s без раскрытия ключа",async(voice)=>{
     vi.stubGlobal("fetch",vi.fn(async (url:string,options?:RequestInit)=>{
       expect(url).toContain("/audio/speech");
-      expect(JSON.parse(String(options?.body))).toMatchObject({voice:"onyx",input:"Добрий день!",response_format:"mp3"});
+      expect(JSON.parse(String(options?.body))).toMatchObject({voice,input:"Добрий день!",response_format:"mp3"});
       return new Response(new Uint8Array([1,2,3]),{headers:{"Content-Type":"audio/mpeg"}});
     }));
-    const response=await handleVoice(jsonRequest({action:"speak",voice:"onyx",text:"Добрий день!",language:"uk"}),"test");
+    const response=await handleVoice(jsonRequest({action:"speak",voice,text:"Добрий день!",language:"uk"}),"test");
     expect(response.headers.get("Content-Type")).toBe("audio/mpeg");
     expect([...new Uint8Array(await response.arrayBuffer())]).toEqual([1,2,3]);
   });

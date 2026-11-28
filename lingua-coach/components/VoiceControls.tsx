@@ -2,8 +2,9 @@
 
 import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { History, Languages, Mic, Pause, Play, RotateCcw, Save, Square, Volume2, X } from "lucide-react";
-import { defaultVoiceSettings, voiceLanguages, voices, type Voice, type VoiceEntry, type VoiceSettings } from "../lib/voice-config";
+import { defaultVoiceSettings, sessionLanguage, voiceLanguages, voiceSamples, voices, type Voice, type VoiceEntry, type VoiceSettings } from "../lib/voice-config";
 import { VoiceService } from "../lib/voice-service";
+import type { Settings } from "../lib/schema";
 
 const historyKey="lingua-coach-voice-history";
 const settingsKey="lingua-coach-voice-settings";
@@ -44,6 +45,7 @@ export function VoiceProvider({children}:{children:React.ReactNode}) {
   }
 
   function updateSettings(value:VoiceSettings) {
+    if (value.voice!==settings.voice) service.stopSpeech();
     service.setVoice(value.voice);service.setPlaybackSpeed(value.speed);
     setSettings(value);persist(settingsKey,value);
   }
@@ -74,7 +76,7 @@ export function useVoiceState() {
   return useSyncExternalStore(service.subscribe,service.getSnapshot,service.getServerSnapshot);
 }
 
-export function VoiceSettingsPanel() {
+export function VoiceSettingsPanel({target}:{target:Settings["target"]}) {
   const {settings,setSettings}=useVoice();
   return <section className="surface voice-settings" aria-labelledby="voice-settings-title">
     <div className="section-heading"><div className="section-icon"><Mic size={19}/></div><div><h2 id="voice-settings-title">Голос</h2><p>Язык диктовки, голос и скорость озвучивания</p></div></div>
@@ -95,23 +97,35 @@ export function VoiceSettingsPanel() {
           onChange={event=>setSettings({...settings,speed:Number(event.target.value)})}/>
       </label>
     </div>
-    <p className="voice-note">Голоса Nova, Onyx, Marin и Cedar синтезируются OpenAI.</p>
+    <div className="voice-preview">
+      <SpeechButtons id="settings-voice-preview" text={voiceSamples[target]} language={sessionLanguage(target)} preview/>
+      <span className="voice-note">Выбор сохраняется в этом браузере. Облачные голоса синтезируются OpenAI.</span>
+    </div>
   </section>;
 }
 
-export function SpeechButtons({id,text,language="auto"}:{id:string;text:string;language?:string}) {
+export function SpeechButtons({id,text,language="auto",preview=false}:{id:string;text:string;language?:string;preview?:boolean}) {
   const {service}=useVoice();
   const {recording,playingId,lastPlayedId,playback}=useVoiceState();
   const active=playingId===id;
   const playing=active && playback==="playing";
   const paused=active && playback==="paused";
   const disabled=recording!=="idle" || !text.trim();
+  const loading=active && playback==="loading";
+  const actionLabel=playing ? "Пауза озвучивания" : paused ? "Продолжить озвучивание" : preview ? "Прослушать пример" : "Озвучить текст";
   return <span className="speech-buttons">
-    {playing ? <button type="button" className="icon" aria-label="Пауза озвучивания" title="Пауза" onClick={()=>service.pauseSpeech()}><Pause size={15}/></button>
-      : <button type="button" className="icon" aria-label={paused?"Продолжить озвучивание":"Озвучить текст"} title={paused?"Продолжить":"Озвучить текст"} disabled={disabled || (active && playback==="loading")} onClick={()=>paused ? service.resumeSpeech() : void service.speakText(id,text,language)}>{paused?<Play size={15}/>:<Volume2 size={16}/>}</button>}
+    <button type="button" className={preview?"button":"icon"} aria-label={actionLabel} title={actionLabel}
+      disabled={disabled || loading} onClick={()=>{
+        if (playing) service.pauseSpeech();
+        else if (paused) service.resumeSpeech();
+        else void service.speakText(id,text,language);
+      }}>
+      {playing?<Pause size={15}/>:paused?<Play size={15}/>:<Volume2 size={16}/>}
+      {preview && (loading ? "Готовим пример…" : actionLabel)}
+    </button>
     {active && <button type="button" className="icon" aria-label="Остановить озвучивание" title="Стоп" onClick={()=>service.stopSpeech()}><Square size={14}/></button>}
     {lastPlayedId===id && <button type="button" className="icon" aria-label="Повторить озвучивание" title="Повторить" disabled={disabled}
-      onClick={()=>id==="draft" ? void service.speakText(id,text,language) : void service.repeatSpeech()}><RotateCcw size={14}/></button>}
+      onClick={()=>id==="draft" || preview ? void service.speakText(id,text,language) : void service.repeatSpeech()}><RotateCcw size={14}/></button>}
     {active && playback==="loading" && <span className="sr-only" role="status">Готовим озвучивание…</span>}
   </span>;
 }

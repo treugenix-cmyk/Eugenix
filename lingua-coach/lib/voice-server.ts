@@ -1,13 +1,14 @@
 import OpenAI, { toFile } from "openai";
 import { zodResponseFormat } from "openai/helpers/zod";
 import { z } from "zod";
+import { cloudVoices } from "./voice-config";
 
 const languageSchema = z.string().regex(/^[a-z]{2,3}(?:-[a-zA-Z]{2,8})?$/);
 const textSchema = z.string().trim().min(1).max(4000);
 const requestSchema = z.discriminatedUnion("action", [
   z.object({action:z.literal("detect"),text:textSchema}),
   z.object({action:z.literal("translate"),text:textSchema,language:languageSchema}),
-  z.object({action:z.literal("speak"),text:textSchema,language:z.union([languageSchema,z.literal("auto")]),voice:z.enum(["nova","onyx","marin","cedar"])}),
+  z.object({action:z.literal("speak"),text:textSchema,language:z.union([languageSchema,z.literal("auto")]),voice:z.enum(cloudVoices)}),
 ]);
 const detectedSchema = z.object({language:z.string()});
 const translatedSchema = z.object({text:z.string()});

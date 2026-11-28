@@ -241,6 +241,7 @@ td:first-child { min-width: 100px; }
 }
 
 .voice-settings { margin-top: 15px; }
+.voice-preview { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .voice-note { color: var(--muted); font-size: 14px; }
 .voice-note svg { display: inline-block; vertical-align: middle; }
 .voice-error { flex-shrink: 0; justify-content: space-between; margin: 0 0 10px; }

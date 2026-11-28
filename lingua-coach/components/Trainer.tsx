@@ -164,7 +164,7 @@ function TrainerContent() {
       {section==="conversation" && (session ? <ConversationPanel key={session.id} session={session} draft={store.draft} busy={busy} error={error} onDraft={draft=>commit(value=>({...value,draft}))} onSend={submit} onNext={()=>void next()} onSkip={skip} onNew={()=>navigate("settings")}/> : <button className="button primary" onClick={()=>navigate("settings")}>Настроить первую сессию</button>)}
       {section==="vocabulary" && <VocabularyManager words={store.vocabulary} stats={store.stats} language={store.settings.target} onChange={vocabulary=>commit(value=>({...value,vocabulary}))}/>}
       {section==="statistics" && <StatisticsDashboard store={store}/>}
-      {section==="settings" && <><SessionSettings value={store.settings} onChange={settings=>commit(value=>({...value,settings}))} onStart={start} available={available} busy={busy} error={error}/><VoiceSettingsPanel/></>}
+      {section==="settings" && <><SessionSettings value={store.settings} onChange={settings=>commit(value=>({...value,settings}))} onStart={start} available={available} busy={busy} error={error}/><VoiceSettingsPanel target={store.settings.target}/></>}
     </main>
   </div>;
 }
