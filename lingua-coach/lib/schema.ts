@@ -12,24 +12,25 @@ export type Settings = z.infer<typeof settingsSchema>;
 export const defaults: Settings = {target:"English", native:"Русский", level:"B2", words:3, tasks:10, topic:"Случайная", strictness:"Обычная", advance:"Ручной", mode:"demo"};
 export const maxWordTranslations = 10;
 export const dictionaryTranslationSchema = z.object({
-  language:z.enum(["ru","en"]),
+  language:z.enum(["ru","en","auto"]),
   variants:z.array(z.object({text:z.string().trim().min(1).max(240),kind:z.enum(["translation","explanation"])})).min(1).max(maxWordTranslations),
 });
 export type DictionaryTranslation = z.infer<typeof dictionaryTranslationSchema>;
 const wordExampleSchema = z.object({
-  text:z.string().trim().min(1).max(240),translation:z.string().trim().max(240),
+  text:z.string().trim().min(1).max(600),translation:z.string().trim().max(240),
 });
 export type WordExample = z.infer<typeof wordExampleSchema>;
+export const maxWordExamples = 3;
 export const englishEntrySuggestionSchema = z.object({
   translation:z.string().trim().min(1).max(240),
-  examples:z.array(wordExampleSchema.extend({translation:z.string().trim().min(1).max(240)})).min(2).max(3),
+  examples:z.array(wordExampleSchema.extend({text:z.string().trim().min(1).max(240),translation:z.string().trim().min(1).max(240)})).min(2).max(maxWordExamples),
 });
 export type EnglishEntrySuggestion = z.infer<typeof englishEntrySuggestionSchema>;
 export const wordSchema = z.object({
   id:z.string().max(100),term:z.string().min(1).max(120),translation:z.string().max(240),
   example:z.string().max(600),language:z.enum(languages),
   translationDetails:dictionaryTranslationSchema.optional(),
-  examples:z.array(wordExampleSchema).min(1).max(3).optional(),
+  examples:z.array(wordExampleSchema).min(1).max(maxWordExamples).optional(),
 });
 export const messageSchema = z.object({role:z.enum(["tutor","learner"]), text:z.string().max(6000)});
 export const tutorRequest = z.object({

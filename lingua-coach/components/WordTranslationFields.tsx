@@ -13,7 +13,7 @@ export function WordTranslationFields({variants,language,firstLabel,onChange}:Pr
     {variants.map((variant,index)=><div className="word-translation-field" key={index}>
       <label className="field">
         {variant.kind==="explanation" ? `Пояснение ${index+1}` : index===0 ? firstLabel : `Перевод ${index+1}`}
-        <input lang={language} maxLength={240} value={variant.text}
+        <input lang={language==="auto"?undefined:language} maxLength={240} value={variant.text}
           onChange={event=>onChange(variants.map((item,i)=>i===index ? {...item,text:event.target.value} : item))}/>
       </label>
       {index===0 ? <button type="button" className="button" aria-label="Добавить вариант перевода" title="Добавить вариант перевода"

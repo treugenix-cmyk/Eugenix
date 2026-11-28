@@ -21,7 +21,7 @@ function TranslationList({id,translation}:{id:string;translation:DictionaryTrans
       const variantId=`${id}-${index}-${text}`;
       return <li key={variantId} className="dictionary-row dictionary-translation">
         <div>
-          <p lang={translation.language}><SpokenText id={variantId} text={text}/></p>
+          <p lang={translation.language==="auto"?undefined:translation.language}><SpokenText id={variantId} text={text}/></p>
           {kind==="explanation" && <small>Пояснение</small>}
         </div>
         <SpeechButtons id={variantId} text={text} language={translation.language} label={`Озвучить перевод ${index+1}`}/>
@@ -90,7 +90,7 @@ export function DictionaryCard({word,stats,onEdit,onDelete,onTranslate}:Props) {
     </div>}
     {word.examples ? <ul className="word-examples">
       {word.examples.map(({text,translation},index)=><li key={index}>
-        <span lang="en">{text}</span>{translation && <small lang="ru">{translation}</small>}
+        <span lang={spokenLanguage}>{text}</span>{translation && <small>{translation}</small>}
       </li>)}
     </ul> : word.example && <p className="dictionary-example" lang={spokenLanguage}>{word.example}</p>}
     <dl className="dictionary-stats">

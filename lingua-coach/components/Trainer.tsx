@@ -194,7 +194,7 @@ function TrainerContent() {
         navigate("conversation");
       }}/>}
       {section==="conversation" && (session ? <ConversationPanel key={session.id} session={session} draft={store.draft} busy={busy} error={error} onDraft={draft=>commit(value=>({...value,draft}))} onSend={submit} onNext={()=>void next()} onSkip={skip} onNew={()=>navigate("settings")}/> : <button className="button primary" onClick={()=>navigate("settings")}>Настроить первую сессию</button>)}
-      {section==="vocabulary" && <VocabularyManager words={store.vocabulary} stats={store.stats} language={dictionaryLanguage ?? store.settings.target}
+      {section==="vocabulary" && <VocabularyManager words={store.vocabulary} stats={store.stats} language={dictionaryLanguage ?? store.settings.target} targetLanguage={store.settings.target}
         onChange={vocabulary=>commit(value=>({...value,vocabulary}))} onOpenImport={()=>navigate("import")} onTranslate={updateDictionaryTranslation}/>}
       {section==="import" && <VocabularyImport words={store.vocabulary} defaultLanguage={store.settings.target}
         onImport={addImportedWords} onOpenVocabulary={language=>{setDictionaryLanguage(language);navigate("vocabulary");}}/>}

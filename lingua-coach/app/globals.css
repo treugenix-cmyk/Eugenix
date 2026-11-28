@@ -318,3 +318,6 @@ td:first-child { min-width: 100px; }
 .word-translation-field { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: end; gap: 6px; }
 .word-translation-field > .button { padding-inline: 10px; }
 .word-translation-field > .icon { margin-bottom: 5px; }
+
+.word-example-actions { display: flex; align-items: center; gap: 3px; }
+.word-example-actions .button { padding-inline: 10px; }
