@@ -34,7 +34,7 @@ function cleanDictionaryTranslation(raw:unknown,source:"English"|"Русский
     seen.add(key);
     return [{...variant,text}];
   });
-  if (russian ? variants.length<4 || !variants.some(variant=>variant.kind==="translation")
+  if (russian ? variants.length<4 || variants.length>8 || !variants.some(variant=>variant.kind==="translation")
     : variants.length!==1 || variants[0]?.kind!=="translation") return null;
   const validated=dictionaryTranslationSchema.safeParse({language:russian?"ru":"en",variants});
   return validated.success ? validated.data : null;

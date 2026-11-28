@@ -6,6 +6,7 @@ import { languages, type DictionaryTranslation, type Settings, type Word } from 
 import { emptyStats, normalize, setWordTranslation, withWordExamples, type WordStats } from "../lib/vocabulary";
 import { DictionaryCard } from "./DictionaryCard";
 import { WordExampleFields } from "./WordExampleFields";
+import { WordTranslationFields } from "./WordTranslationFields";
 
 export function VocabularyManager({words,stats,language,onChange,onOpenImport,onTranslate}:{words:Word[];stats:Record<string,WordStats>;language:Settings["target"];onChange:(words:Word[])=>void;onOpenImport:()=>void;onTranslate:(word:Word,translation:DictionaryTranslation)=>boolean}) {
   const [search,setSearch]=useState("");
@@ -33,10 +34,7 @@ export function VocabularyManager({words,stats,language,onChange,onOpenImport,on
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Не удалось сохранить примеры.");return;
     }
-    const variants=draft.translationDetails?.variants.map(variant=>({...variant,text:variant.text.trim()})).filter(variant=>variant.text);
-    const item=draft.translationDetails
-      ? setWordTranslation(updated,variants?.length ? {...draft.translationDetails,variants} : undefined)
-      : updated;
+    const item=draft.translationDetails ? setWordTranslation(updated,draft.translationDetails) : updated;
     onChange(words.some(word=>word.id===draft.id) ? words.map(word=>word.id===draft.id ? item : word) : [...words,item]);
     setSelected(item.language);setEditing(false);setNotice("Слово сохранено.");
   }
@@ -52,14 +50,10 @@ export function VocabularyManager({words,stats,language,onChange,onOpenImport,on
       <div className="modal-heading"><h3>{words.some(word=>word.id===draft.id) ? "Редактировать слово" : "Новое слово"}</h3><button className="icon" type="button" aria-label="Закрыть форму" onClick={()=>setEditing(false)}><X size={18}/></button></div>
       <div className="settings-grid">
         <label className="field">Слово или выражение<input required maxLength={120} value={draft.term} onChange={event=>setDraft({...draft,term:event.target.value})}/></label>
-        {draft.translationDetails ? draft.translationDetails.variants.map((variant,index)=>{
-          const details=draft.translationDetails!;
-          return <label className="field" key={index}>{variant.kind==="explanation"?"Пояснение":"Перевод"} {index+1}
-            <input maxLength={240} value={variant.text} onChange={event=>setDraft({...draft,translationDetails:{...details,
-              variants:details.variants.map((item,position)=>position===index ? {...item,text:event.target.value} : item),
-            }})}/>
-          </label>;
-        }) : <label className="field">Перевод<input maxLength={240} value={draft.translation} onChange={event=>setDraft({...draft,translation:event.target.value})}/></label>}
+        {draft.translationDetails ? <WordTranslationFields variants={draft.translationDetails.variants}
+          language={draft.translationDetails.language} firstLabel="Перевод 1"
+          onChange={variants=>setDraft({...draft,translationDetails:{language:draft.translationDetails!.language,variants}})}/>
+          : <label className="field">Перевод<input maxLength={240} value={draft.translation} onChange={event=>setDraft({...draft,translation:event.target.value})}/></label>}
         {!draft.examples && <label className="field">Пример<input maxLength={600} value={draft.example} onChange={event=>setDraft({...draft,example:event.target.value})}/></label>}
         <label className="field">Язык<select value={draft.language} onChange={event=>setDraft({...draft,language:event.target.value as Settings["target"]})}>{languages.map(item=><option key={item}>{item}</option>)}</select></label>
       </div>

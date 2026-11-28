@@ -10,9 +10,10 @@ export const settingsSchema = z.object({
 });
 export type Settings = z.infer<typeof settingsSchema>;
 export const defaults: Settings = {target:"English", native:"Русский", level:"B2", words:3, tasks:10, topic:"Случайная", strictness:"Обычная", advance:"Ручной", mode:"demo"};
+export const maxWordTranslations = 10;
 export const dictionaryTranslationSchema = z.object({
   language:z.enum(["ru","en"]),
-  variants:z.array(z.object({text:z.string().trim().min(1).max(240),kind:z.enum(["translation","explanation"])})).min(1).max(8),
+  variants:z.array(z.object({text:z.string().trim().min(1).max(240),kind:z.enum(["translation","explanation"])})).min(1).max(maxWordTranslations),
 });
 export type DictionaryTranslation = z.infer<typeof dictionaryTranslationSchema>;
 const wordExampleSchema = z.object({

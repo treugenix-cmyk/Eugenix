@@ -313,3 +313,8 @@ td:first-child { min-width: 100px; }
 @media (max-width: 560px) {
   .word-entry-columns { grid-template-columns: minmax(0,1fr); }
 }
+
+.word-translation-fields { display: grid; align-content: start; min-width: 0; gap: 8px; }
+.word-translation-field { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: end; gap: 6px; }
+.word-translation-field > .button { padding-inline: 10px; }
+.word-translation-field > .icon { margin-bottom: 5px; }

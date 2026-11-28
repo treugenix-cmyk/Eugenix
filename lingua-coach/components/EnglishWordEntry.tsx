@@ -2,17 +2,19 @@
 
 import { useEffect, useRef, useState } from "react";
 import { BookOpen, Sparkles } from "lucide-react";
-import type { EnglishEntrySuggestion, Word } from "../lib/schema";
-import { withWordExamples } from "../lib/vocabulary";
+import type { DictionaryTranslation, EnglishEntrySuggestion, Word } from "../lib/schema";
+import { setWordTranslation, withWordExamples } from "../lib/vocabulary";
 import { useVoice } from "./VoiceControls";
 import { WordExampleFields } from "./WordExampleFields";
+import { WordTranslationFields } from "./WordTranslationFields";
 
+const blankTranslations:DictionaryTranslation["variants"]=[{text:"",kind:"translation"}];
 const blankExamples=[{text:"",translation:""}];
 
 export function EnglishWordEntry({onImport,onOpenVocabulary}:{onImport:(words:Word[])=>number;onOpenVocabulary:()=>void}) {
   const {service}=useVoice();
   const [term,setTerm]=useState("");
-  const [translation,setTranslation]=useState("");
+  const [translations,setTranslations]=useState(blankTranslations);
   const [examples,setExamples]=useState(blankExamples);
   const [suggestion,setSuggestion]=useState<EnglishEntrySuggestion|null>(null);
   const [pending,setPending]=useState(false);
@@ -22,7 +24,7 @@ export function EnglishWordEntry({onImport,onOpenVocabulary}:{onImport:(words:Wo
   useEffect(()=>()=>request.current?.abort(),[]);
 
   function apply(data:EnglishEntrySuggestion) {
-    setTranslation(data.translation);
+    setTranslations(current=>[{text:data.translation,kind:"translation"},...current.slice(1)]);
     setExamples(data.examples);
     setSuggestion(null);
   }
@@ -35,7 +37,7 @@ export function EnglishWordEntry({onImport,onOpenVocabulary}:{onImport:(words:Wo
     try {
       const result=await service.suggestEnglishEntry(term.trim(),operation.signal);
       if (operation.signal.aborted) return;
-      if (translation.trim() || examples.some(item=>item.text.trim() || item.translation.trim())) setSuggestion(result);
+      if (translations[0].text.trim() || examples.some(item=>item.text.trim() || item.translation.trim())) setSuggestion(result);
       else apply(result);
     } catch (error) {
       if (!operation.signal.aborted) setError(error instanceof Error ? error.message : "Не удалось подобрать перевод и примеры.");
@@ -49,14 +51,14 @@ export function EnglishWordEntry({onImport,onOpenVocabulary}:{onImport:(words:Wo
     if (request.current || !term.trim()) return;
     setError("");setSaved("");
     try {
-      const word=withWordExamples({
+      const word=withWordExamples(setWordTranslation({
         id:crypto.randomUUID(),language:"English",term:term.trim().replace(/\s+/g," "),
-        translation:translation.trim(),example:"",
-      },examples);
+        translation:"",example:"",
+      },{language:"ru",variants:translations}),examples);
       if (!onImport([word])) {
         setError("Это слово уже есть в английском словаре.");return;
       }
-      setSaved(word.term);setTerm("");setTranslation("");setExamples(blankExamples);setSuggestion(null);
+      setSaved(word.term);setTerm("");setTranslations(blankTranslations);setExamples(blankExamples);setSuggestion(null);
     } catch (error) {
       setError(error instanceof Error ? error.message : "Не удалось сохранить слово.");
     }
@@ -76,9 +78,7 @@ export function EnglishWordEntry({onImport,onOpenVocabulary}:{onImport:(words:Wo
             <Sparkles size={15}/> {pending ? "Подбираем перевод и примеры…" : "Перевести и добавить примеры"}
           </button>
         </div>
-        <label className="field">Русский перевод
-          <input lang="ru" maxLength={240} value={translation} onChange={event=>setTranslation(event.target.value)}/>
-        </label>
+        <WordTranslationFields variants={translations} language="ru" firstLabel="Русский перевод" onChange={setTranslations}/>
       </div>
       <WordExampleFields examples={examples} onChange={setExamples}/>
     </fieldset>

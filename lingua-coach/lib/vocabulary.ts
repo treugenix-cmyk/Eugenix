@@ -38,8 +38,10 @@ export const emptyStats: WordStats = {shown:0,success:0,failed:0,lastUsed:null};
 export const normalize = (text: string) => text.normalize("NFKC").trim().replace(/\s+/g," ").toLowerCase();
 
 export function setWordTranslation(word:Word,translation:DictionaryTranslation|undefined):Word {
-  const primary=translation?.variants.find(variant=>variant.kind==="translation") ?? translation?.variants[0];
-  return {...word,translation:primary?.text ?? "",translationDetails:translation};
+  const variants=translation?.variants.map(variant=>({...variant,text:variant.text.trim()})).filter(variant=>variant.text);
+  const translationDetails=translation && variants?.length ? {...translation,variants} : undefined;
+  const primary=variants?.find(variant=>variant.kind==="translation") ?? variants?.[0];
+  return {...word,translation:primary?.text ?? "",translationDetails};
 }
 
 export function applyWordTranslation(words:Word[],original:Word,translation:DictionaryTranslation):Word[] {
