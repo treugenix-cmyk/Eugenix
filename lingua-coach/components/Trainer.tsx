@@ -50,7 +50,6 @@ export default function Trainer() {
 function TrainerContent() {
   const {service}=useVoice();
   const store=useSyncExternalStore(subscribe,getStore,getServerStore);
-  const [keyboardOpen,setKeyboardOpen]=useState(false);
   const mobileMore=useRef<HTMLDetailsElement>(null);
   const [section,setSection]=useState<Section>("conversation");
   const [dictionaryLanguage,setDictionaryLanguage]=useState<Settings["target"]>();
@@ -72,21 +71,6 @@ function TrainerContent() {
     browserStore=update(getStore());
     setStorageWarning(!StorageService.save(browserStore));
     subscribers.forEach(listener=>listener());
-  },[]);
-
-  useEffect(()=>{
-    const viewport=window.visualViewport;
-    if (!viewport) return;
-    const sync=()=>setKeyboardOpen(window.innerHeight-viewport.height>120 &&
-      Boolean(document.activeElement?.matches("textarea,input:not([type=button]):not([type=range]),[contenteditable=true]")));
-    viewport.addEventListener("resize",sync);
-    window.addEventListener("focusin",sync);
-    window.addEventListener("focusout",sync);
-    return ()=>{
-      viewport.removeEventListener("resize",sync);
-      window.removeEventListener("focusin",sync);
-      window.removeEventListener("focusout",sync);
-    };
   },[]);
 
   function navigate(next:Section) {
@@ -190,7 +174,7 @@ function TrainerContent() {
   const dark=store.theme==="dark";
   const toggleTheme=()=>commit(value=>({...value,theme:dark?"light":"dark"}));
   const themeLabel=dark?"Включить светлую тему":"Включить тёмную тему";
-  return <div className="app-shell" data-theme={store.theme} data-keyboard={keyboardOpen?"open":undefined}>
+  return <div className="app-shell" data-theme={store.theme}>
     <aside className="sidebar">
       <div className="brand"><div className="brand-mark"><Languages size={23}/></div><div><strong>Lingua<span>Coach</span></strong><small>ЯЗЫКОВОЙ ТРЕНАЖЁР</small></div></div>
       <nav aria-label="Основная навигация">
@@ -202,10 +186,6 @@ function TrainerContent() {
         <button className="nav-item theme-button" aria-label={themeLabel} onClick={toggleTheme}>{dark?<Sun size={18}/>:<Moon size={18}/>}<span>{dark?"Светлая тема":"Тёмная тема"}</span></button>
       </div>
     </aside>
-    <header className="mobile-header">
-      <div className="brand"><div className="brand-mark"><Languages size={20}/></div><strong>Lingua<span>Coach</span></strong></div>
-      <button className="icon" type="button" aria-label={themeLabel} onClick={toggleTheme}>{dark?<Sun size={20}/>:<Moon size={20}/>}</button>
-    </header>
     <nav className="mobile-nav" aria-label="Мобильная навигация"
       onKeyDown={event=>{if(event.key==="Escape" && mobileMore.current?.open) {
         mobileMore.current.open=false;mobileMore.current.querySelector("summary")?.focus();
@@ -242,5 +222,9 @@ function TrainerContent() {
       {section==="statistics" && <StatisticsDashboard store={store}/>}
       {section==="settings" && <><SessionSettings value={store.settings} onChange={settings=>commit(value=>({...value,settings}))} onStart={start} available={available} busy={busy} error={error}/><VoiceSettingsPanel target={store.settings.target}/></>}
     </main>
+    <footer className="mobile-footer">
+      <div className="brand"><div className="brand-mark"><Languages size={20}/></div><strong>Lingua<span>Coach</span></strong></div>
+      <button className="icon" type="button" aria-label={themeLabel} onClick={toggleTheme}>{dark?<Sun size={20}/>:<Moon size={20}/>}</button>
+    </footer>
   </div>;
 }
