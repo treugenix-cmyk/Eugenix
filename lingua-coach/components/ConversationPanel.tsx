@@ -141,7 +141,10 @@ export function ConversationPanel({session,draft,busy,error,onDraft,onSend,onNex
     <section className="conversation" aria-label="Диалог">
       <div className="conversation-header">
         <div className="topic"><div className="section-icon"><MessageCircle size={21}/></div><div><div className="small-label">ТЕМА РАЗГОВОРА</div><h2>{session.topic}</h2></div></div>
-        <ProgressBar value={session.completed} total={session.settings.tasks} skipped={session.skipped}/>
+        <div className="session-summary">
+          <span className="session-language">{session.settings.target} · {session.settings.level}</span>
+          <ProgressBar value={session.completed} total={session.settings.tasks} skipped={session.skipped}/>
+        </div>
       </div>
       <div className="chat-scroll" ref={scroll}>
         <div className="task-divider"><span>Задание {item} из {session.settings.tasks}</span></div>

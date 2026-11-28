@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { BookOpen, FileUp, Plus, Search } from "lucide-react";
 import { languages, type DictionaryTranslation, type Settings, type Word } from "../lib/schema";
 import { emptyStats, normalize, type WordStats } from "../lib/vocabulary";
@@ -10,10 +10,13 @@ import { WordEntryForm } from "./EnglishWordEntry";
 export function VocabularyManager({words,stats,language,targetLanguage,onChange,onOpenImport,onTranslate}:{words:Word[];stats:Record<string,WordStats>;language:Settings["target"];targetLanguage:Settings["target"];onChange:(words:Word[])=>void;onOpenImport:()=>void;onTranslate:(word:Word,translation:DictionaryTranslation)=>boolean}) {
   const [search,setSearch]=useState("");
   const [selected,setSelected]=useState<Settings["target"]>(language);
+  const editor=useRef<HTMLDivElement>(null);
   const [draft,setDraft]=useState<Word|null>(null);
   const [notice,setNotice]=useState("");
   const [deleting,setDeleting]=useState<Word|null>(null);
   const visible = words.filter(word=>word.language===selected && normalize([word.term,word.translation,...(word.translationDetails?.variants.map(item=>item.text) ?? [])].join(" ")).includes(normalize(search)));
+
+  useEffect(()=>{if (draft) editor.current?.scrollIntoView({block:"nearest"});},[draft]);
 
   function edit(word?:Word) {
     setNotice("");
@@ -35,8 +38,8 @@ export function VocabularyManager({words,stats,language,targetLanguage,onChange,
       <button className="button" onClick={onOpenImport}><FileUp size={16}/> Импорт</button>
       <button className="button primary" onClick={()=>edit()}><Plus size={17}/> Добавить слово</button>
     </div>
-    {draft && <WordEntryForm key={draft.id} initial={draft} language={draft.language}
-      title={draft.term ? "Редактировать слово" : "Новое слово"} onSave={save} onClose={()=>setDraft(null)}/>}
+    {draft && <div ref={editor}><WordEntryForm key={draft.id} initial={draft} language={draft.language}
+      title={draft.term ? "Редактировать слово" : "Новое слово"} onSave={save} onClose={()=>setDraft(null)}/></div>}
     {notice && <p className="notice" role="status">{notice}</p>}
     {deleting && <div className="notice danger" role="alert"><span>Удалить «{deleting.term}»?</span><button className="button" onClick={()=>{onChange(words.filter(word=>word.id!==deleting.id));setDeleting(null);setDraft(null);}}>Удалить</button><button className="text-button" onClick={()=>setDeleting(null)}>Отмена</button></div>}
     {visible.length ? <div className="dictionary-grid">

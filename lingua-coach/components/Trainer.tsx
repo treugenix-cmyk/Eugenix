@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { BookOpen, ChartNoAxesColumnIncreasing, FileUp, FlaskConical, History, Languages, MessageCircle, Moon, Plus, Settings2, Sparkles, Sun } from "lucide-react";
+import { BookOpen, ChartNoAxesColumnIncreasing, FileUp, FlaskConical, History, Languages, MessageCircle, MoreHorizontal, Moon, Plus, Settings2, Sparkles, Sun } from "lucide-react";
 import { AIService, submitAnswer } from "../lib/ai-service";
 import { settingsSchema } from "../lib/schema";
 import { advanceTask, begin, finish, initialStore, makeRequest, nextWords, prepareSession, skipTask, type Store } from "../lib/session";
@@ -50,6 +50,8 @@ export default function Trainer() {
 function TrainerContent() {
   const {service}=useVoice();
   const store=useSyncExternalStore(subscribe,getStore,getServerStore);
+  const [keyboardOpen,setKeyboardOpen]=useState(false);
+  const mobileMore=useRef<HTMLDetailsElement>(null);
   const [section,setSection]=useState<Section>("conversation");
   const [dictionaryLanguage,setDictionaryLanguage]=useState<Settings["target"]>();
   const [available,setAvailable]=useState(false);
@@ -72,7 +74,26 @@ function TrainerContent() {
     subscribers.forEach(listener=>listener());
   },[]);
 
-  function navigate(next:Section) {service.cancelRecording();service.stopSpeech();setSection(next);setError("");}
+  useEffect(()=>{
+    const viewport=window.visualViewport;
+    if (!viewport) return;
+    const sync=()=>setKeyboardOpen(window.innerHeight-viewport.height>120 &&
+      Boolean(document.activeElement?.matches("textarea,input:not([type=button]):not([type=range]),[contenteditable=true]")));
+    viewport.addEventListener("resize",sync);
+    window.addEventListener("focusin",sync);
+    window.addEventListener("focusout",sync);
+    return ()=>{
+      viewport.removeEventListener("resize",sync);
+      window.removeEventListener("focusin",sync);
+      window.removeEventListener("focusout",sync);
+    };
+  },[]);
+
+  function navigate(next:Section) {
+    if (mobileMore.current) mobileMore.current.open=false;
+    service.cancelRecording();service.stopSpeech();setSection(next);setError("");
+    window.scrollTo(0,0);
+  }
 
   const run=useCallback(async (label:string,action:()=>Promise<void>)=>{
     if (locked.current) return;
@@ -167,7 +188,9 @@ function TrainerContent() {
   }
 
   const dark=store.theme==="dark";
-  return <div className="app-shell" data-theme={store.theme}>
+  const toggleTheme=()=>commit(value=>({...value,theme:dark?"light":"dark"}));
+  const themeLabel=dark?"Включить светлую тему":"Включить тёмную тему";
+  return <div className="app-shell" data-theme={store.theme} data-keyboard={keyboardOpen?"open":undefined}>
     <aside className="sidebar">
       <div className="brand"><div className="brand-mark"><Languages size={23}/></div><div><strong>Lingua<span>Coach</span></strong><small>ЯЗЫКОВОЙ ТРЕНАЖЁР</small></div></div>
       <nav aria-label="Основная навигация">
@@ -176,9 +199,27 @@ function TrainerContent() {
       </nav>
       <div className="sidebar-bottom">
         <div className="mode-card"><div><FlaskConical size={17}/><strong>{session?.settings.mode==="ai"?"OpenAI":"Деморежим"}</strong></div><p>{session?.settings.mode==="ai"?"Живой диалог и подробный анализ ответа.":"Готовые вопросы и упрощённая проверка слов."}</p></div>
-        <button className="nav-item theme-button" aria-label={dark?"Включить светлую тему":"Включить тёмную тему"} onClick={()=>commit(value=>({...value,theme:dark?"light":"dark"}))}>{dark?<Sun size={18}/>:<Moon size={18}/>}<span>{dark?"Светлая тема":"Тёмная тема"}</span></button>
+        <button className="nav-item theme-button" aria-label={themeLabel} onClick={toggleTheme}>{dark?<Sun size={18}/>:<Moon size={18}/>}<span>{dark?"Светлая тема":"Тёмная тема"}</span></button>
       </div>
     </aside>
+    <header className="mobile-header">
+      <div className="brand"><div className="brand-mark"><Languages size={20}/></div><strong>Lingua<span>Coach</span></strong></div>
+      <button className="icon" type="button" aria-label={themeLabel} onClick={toggleTheme}>{dark?<Sun size={20}/>:<Moon size={20}/>}</button>
+    </header>
+    <nav className="mobile-nav" aria-label="Мобильная навигация"
+      onKeyDown={event=>{if(event.key==="Escape" && mobileMore.current?.open) {
+        mobileMore.current.open=false;mobileMore.current.querySelector("summary")?.focus();
+      }}}>
+      {sections.slice(0,3).map(({id,name,icon:Icon})=><button key={id} type="button" className="mobile-tab"
+        aria-current={section===id?"page":undefined} onClick={()=>navigate(id)}><Icon size={21}/><span>{name}</span></button>)}
+      <details ref={mobileMore} className="mobile-more">
+        <summary className="mobile-tab" data-current={sections.slice(3).some(item=>item.id===section)}><MoreHorizontal size={22}/><span>Ещё</span></summary>
+        <div className="mobile-more-menu">
+          {sections.slice(3).map(({id,name,icon:Icon})=><button type="button" key={id} className="nav-item"
+            aria-current={section===id?"page":undefined} onClick={()=>navigate(id)}><Icon size={18}/><span>{name}</span></button>)}
+        </div>
+      </details>
+    </nav>
     <main className={`workspace ${section==="conversation"?"conversation-page":""}`}>
       <header className="page-header">
         <div className="breadcrumb"><Sparkles size={15}/><span>Тренировка</span><i/> <span>{tab.name}</span></div>

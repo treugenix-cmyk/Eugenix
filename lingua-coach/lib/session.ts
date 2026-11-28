@@ -44,7 +44,7 @@ export function begin(store:Store, settings:Settings, words:Word[], question:Que
 }
 
 export function initialStore():Store {
-  const store:Store = {version:1,vocabulary:seedWords,settings:defaults,stats:{},errors:{},history:[],session:null,theme:"dark",draft:""};
+  const store:Store = {version:1,vocabulary:seedWords,settings:defaults,stats:{},errors:{},history:[],session:null,theme:"light",draft:""};
   const words = seedWords.slice(0,3);
   return begin(store,defaults,words,demoQuestion(makeRequest(defaults,"Личный опыт",words,[],0)),true);
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Languages, Pencil, Trash2 } from "lucide-react";
+import { Languages, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import type { DictionaryTranslation, Word } from "../lib/schema";
 import type { WordStats } from "../lib/vocabulary";
 import { sessionLanguage } from "../lib/voice-config";
@@ -69,7 +69,20 @@ export function DictionaryCard({word,stats,onEdit,onDelete,onTranslate}:Props) {
   return <article className="dictionary-card">
     <div className="dictionary-row">
       <h3 lang={spokenLanguage}><SpokenText id={termId} text={word.term}/></h3>
-      <SpeechButtons id={termId} text={word.term} language={spokenLanguage} label="Озвучить слово"/>
+      <div className="dictionary-card-actions">
+        <SpeechButtons id={termId} text={word.term} language={spokenLanguage} label="Озвучить слово"/>
+        <details className="dictionary-menu" onKeyDown={event=>{
+          if(event.key==="Escape" && event.currentTarget.open){
+            event.currentTarget.open=false;event.currentTarget.querySelector("summary")?.focus();
+          }
+        }}>
+          <summary className="icon" aria-label={`Действия со словом ${word.term}`}><MoreHorizontal size={20}/></summary>
+          <div className="dictionary-menu-items" onClick={event=>{event.currentTarget.closest("details")!.open=false;}}>
+            <button type="button" className="nav-item" aria-label={`Редактировать ${word.term}`} onClick={onEdit}><Pencil size={16}/> Редактировать</button>
+            <button type="button" className="nav-item" aria-label={`Удалить ${word.term}`} onClick={onDelete}><Trash2 size={16}/> Удалить</button>
+          </div>
+        </details>
+      </div>
     </div>
     {word.translationDetails ? <TranslationList id={translationId} translation={word.translationDetails}/>
       : word.translation && <div className="dictionary-row dictionary-translation">
@@ -100,10 +113,6 @@ export function DictionaryCard({word,stats,onEdit,onDelete,onTranslate}:Props) {
     </dl>
     <div className="dictionary-row dictionary-footer">
       <small>Последнее употребление: {stats.lastUsed ? new Date(stats.lastUsed).toLocaleDateString("ru-RU") : "—"}</small>
-      <div className="row-actions">
-        <button type="button" className="icon" aria-label={`Редактировать ${word.term}`} onClick={onEdit}><Pencil size={16}/></button>
-        <button type="button" className="icon" aria-label={`Удалить ${word.term}`} onClick={onDelete}><Trash2 size={16}/></button>
-      </div>
     </div>
   </article>;
 }

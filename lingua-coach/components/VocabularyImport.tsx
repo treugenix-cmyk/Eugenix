@@ -65,6 +65,8 @@ export function VocabularyImport({words,defaultLanguage,onImport,onOpenVocabular
   return <section className="surface manager" aria-labelledby="import-title">
     <div className="section-heading"><div className="section-icon"><FileUp size={20}/></div><div><h2 id="import-title">Импорт слов</h2><p>Проверьте список перед добавлением в словарь.</p></div></div>
     <EnglishWordEntry onImport={onImport} onOpenVocabulary={()=>onOpenVocabulary("English")}/>
+    <div className="import-batch">
+    <h3>Загрузить или вставить список</h3>
     <label className="field import-language">Язык импортируемых слов<select value={language} onChange={event=>setLanguage(event.target.value as Settings["target"])}>
       {languages.map(item=><option key={item}>{item}</option>)}
     </select></label>
@@ -84,6 +86,7 @@ export function VocabularyImport({words,defaultLanguage,onImport,onOpenVocabular
       </form>
     </div>
 
+    </div>
     {reading && <p className="notice" role="status">Читаем файл…</p>}
     {error && <p className="notice danger" role="alert">{error}</p>}
     {source && <div className="import-preview">
