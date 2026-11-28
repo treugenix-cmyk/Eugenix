@@ -64,7 +64,7 @@ h1, h2, h3, p { margin: 0; }
 .conversation, .vocabulary-panel, .surface { border: 1px solid var(--line); background: var(--surface); border-radius: 15px; }
 .conversation { display: flex; flex: 1; flex-direction: column; min-height: 0; overflow: hidden; }
 .conversation-header { padding: 10px 21px; border-bottom: 1px solid var(--line); }
-.conversation-topic summary { display: flex; gap: 4px; align-items: baseline; cursor: pointer; }
+.conversation-topic summary { display: flex; gap: 4px; align-items: baseline; cursor: pointer; font-size: clamp(17px, 4.5vw, 21px); font-weight: 700; }
 .conversation-topic summary::-webkit-details-marker { display: none; }
 .conversation-topic summary > span { flex: none; color: var(--muted); }
 .topic-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -88,7 +88,6 @@ h1, h2, h3, p { margin: 0; }
 .spin { animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .chat-controls { padding: 7px 21px 13px; }
-.chat-actions { display: flex; justify-content: end; margin-bottom: 6px; }
 .text-button, .feedback-link { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: 13px; min-height: 30px; }
 .text-button:hover, .feedback-link:hover { color: var(--accent); }
 .feedback-link { color: var(--accent); }
@@ -226,6 +225,7 @@ td:first-child { min-width: 100px; }
 .speech-buttons { flex: none; }
 .message-voice { justify-content: start; }
 .learner .message-voice { justify-content: end; }
+.composer-voice-tools .skip-task { width: 44px; height: 44px; }
 .composer-voice-tools .keyboard { flex: 1; margin-top: 0; }
 .mic-button { color: var(--accent); width: 36px; height: 39px; }
 .dictation-status { gap: 7px; color: var(--muted); min-height: 34px; font-size: 13px; }
@@ -356,6 +356,9 @@ body:has(.app-shell[data-theme="dark"]) { background: #101116; }
   .mobile-more-menu .nav-item, .dictionary-menu-items .nav-item { font-size: 14px; min-height: 44px; padding: 6px 9px; }
   .mobile-more-menu .nav-item[aria-current="page"] { color: var(--accent); background: var(--accent-soft); }
   .workspace { flex: 1; padding: 14px 12px 16px; }
+  .mobile-nav:has(+ .conversation-page .conversation-header) { border-bottom: 0; }
+  .conversation-page:has(.conversation-header) { padding-top: 0; }
+  .conversation-page .conversation { border-top: 0; border-start-start-radius: 0; border-start-end-radius: 0; }
   .conversation-page .page-heading p, .breadcrumb { display: none; }
   .new-session, .manager-tools .button { min-height: 42px; }
   .chat-scroll { min-block-size: max(13rem, 34dvh); }

@@ -24,7 +24,7 @@ export function ChatMessage({id,message,language,onFeedback}:{id:string;message:
   </div>;
 }
 
-export function MessageInput({value,onChange,onSend,disabled,busy}:{value:string;onChange:(value:string)=>void;onSend:()=>void;disabled:boolean;busy:boolean}) {
+export function MessageInput({value,onChange,onSend,onSkip,disabled,busy}:{value:string;onChange:(value:string)=>void;onSend:()=>void;onSkip:()=>void;disabled:boolean;busy:boolean}) {
   const {service,settings,saveText}=useVoice();
   const {recording}=useVoiceState();
   const [preview,setPreview]=useState("");
@@ -55,6 +55,8 @@ export function MessageInput({value,onChange,onSend,disabled,busy}:{value:string
     </div>
     <DictationStatus/>
     <div className="composer-voice-tools">
+      <button type="button" className="icon skip-task" aria-label="Пропустить задание" title="Пропустить задание"
+        disabled={disabled || listening} onClick={onSkip}><SkipForward size={18} aria-hidden="true"/></button>
       <div className="keyboard"><span><CornerDownLeft size={13}/> Enter — отправить</span><span>Shift + Enter — новая строка</span></div>
       <SpeechButtons id="draft" text={value}/>
       <button type="button" className="icon" title="Сохранить ответ в историю" aria-label="Сохранить ответ в историю"
@@ -63,7 +65,7 @@ export function MessageInput({value,onChange,onSend,disabled,busy}:{value:string
   </form>;
 }
 
-const labels = {pending:"Не проверено",correct:"Засчитано",missing:"Пропущено",incorrect:"Проверьте контекст"};
+const labels = {pending:"Не проверено",correct:"Использовано правильно",missing:"Пропущено",incorrect:"Проверьте контекст"};
 
 export function VocabularyCard({target}:{target:TargetWord}) {
   return <li className={`word-card ${target.status}`}>
@@ -114,7 +116,6 @@ export function ConversationPanel({session,draft,busy,error,onDraft,onSend,onNex
   const scroll=useRef<HTMLDivElement>(null);
   const [feedback,setFeedback]=useState<Message|null>(null);
   useEffect(()=>{const element=scroll.current;if (element) element.scrollTop=element.scrollHeight;},[session.messages.length,busy]);
-  const {recording}=useVoiceState();
   const missing = session.targets.filter(item=>item.status==="missing" || item.status==="incorrect");
   const item = Math.min(session.settings.tasks,session.completed + session.skipped + (session.phase==="answer" ? 1 : 0));
   return <div className="training">
@@ -134,11 +135,8 @@ export function ConversationPanel({session,draft,busy,error,onDraft,onSend,onNex
       </div>
       <div className="chat-controls">
         {error && <div className="notice danger" role="alert"><CircleAlert size={17}/>{error}</div>}
-        {session.phase==="answer" && missing.length>0 && <div className="notice danger" role="status"><CircleAlert size={17}/><span><strong>Зачтено {session.targets.filter(item=>item.status==="correct").length} из {session.targets.length}.</strong> Осталось: {missing.map(item=>item.word.term).join(", ")}.</span></div>}
-        {session.phase==="answer" && <>
-          <div className="chat-actions"><button className="text-button" disabled={!!busy || recording!=="idle"} onClick={onSkip}><SkipForward size={15}/> Пропустить задание</button></div>
-          <MessageInput value={draft} onChange={onDraft} onSend={onSend} disabled={!!busy} busy={!!busy}/>
-        </>}
+        {session.phase==="answer" && missing.length>0 && <div className="notice danger" role="status"><CircleAlert size={17}/><span>Осталось: {missing.map(item=>item.word.term).join(", ")}.</span></div>}
+        {session.phase==="answer" && <MessageInput value={draft} onChange={onDraft} onSend={onSend} onSkip={onSkip} disabled={!!busy} busy={!!busy}/>}
         {session.phase==="passed" && <button className="button success" disabled={!!busy} onClick={onNext}><Check size={18}/> Слова использованы — продолжить</button>}
         {session.phase==="next" && <button className="button" disabled={!!busy} onClick={onNext}><ArrowDown size={17}/> Продолжить сессию</button>}
         {session.phase==="finished" && <div className="finished"><span>Сессия завершена · Выполнено {session.completed} · Пропущено {session.skipped}</span><button className="button" onClick={onNew}>Новая сессия</button></div>}
