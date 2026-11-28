@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { GET, POST } from "../app/api/tutor/route";
 import { demoEvaluate, demoQuestion, matchWord } from "../lib/demo";
+import { submitAnswer } from "../lib/ai-service";
 import { defaults, topics } from "../lib/schema";
 import { advanceTask, finish, initialStore, makeRequest, nextWords, prepareSession, recordAnswer, skipTask, type Store } from "../lib/session";
 import { StorageService } from "../lib/storage";
@@ -120,8 +121,102 @@ describe("серверный API",()=>{
     vi.stubGlobal("fetch",transport);
     expect((await call(valid)).status).toBe(200);
     expect((await call({...valid,answer:"The counterchallenge took several months."})).status).toBe(502);
-    expect(transport).toHaveBeenCalledTimes(2);
+    expect(transport).toHaveBeenCalledTimes(3);
   });
+  const aiSettings={...defaults,mode:"ai" as const};
+  const partialRequest=makeRequest(aiSettings,"Личный опыт",seedWords.slice(0,3),[],0,first);
+  const completion=(data:unknown)=>new Response(JSON.stringify({
+    choices:[{message:{role:"assistant",content:JSON.stringify(data)},finish_reason:"stop"}],
+  }),{headers:{"Content-Type":"application/json"}});
+
+  it("сохраняет разбор и задаёт вопрос о пропущенном слове без повторного запроса",async()=>{
+    vi.stubEnv("OPENAI_API_KEY","test-key");
+    const evaluation={...demoEvaluate(partialRequest),nextQuestion:"  "};
+    const transport=vi.fn().mockResolvedValue(completion(evaluation));
+    vi.stubGlobal("fetch",transport);
+    const response=await call(partialRequest);
+    expect(response.status).toBe(200);
+    const output=await response.json();
+    expect(output.wordAnalysis).toEqual(evaluation.wordAnalysis);
+    expect(output.nextQuestion).toBe("What else can you tell me about that, using «eventually»?");
+    expect(transport).toHaveBeenCalledOnce();
+    const partial=recordAnswer(initialStore(),first,output);
+    expect(partial.session?.targets.map(item=>item.status)).toEqual(["correct","correct","missing"]);
+    expect(partial.session?.completed).toBe(0);
+  });
+
+  it("один раз исправляет противоречивый разбор и завершает задание без двойного начисления",async()=>{
+    vi.stubEnv("OPENAI_API_KEY","test-key");
+    const store={...respond(initialStore(),first),draft:last};
+    const request={...partialRequest,words:seedWords.slice(2,3),answer:last};
+    const valid={...demoEvaluate(request),allWordsUsed:false,nextQuestion:""};
+    const wrong={...valid,wordAnalysis:[{...valid.wordAnalysis[0],matchedForm:"never"}]};
+    const transport=vi.fn().mockResolvedValueOnce(completion(wrong)).mockResolvedValueOnce(completion(valid));
+    vi.stubGlobal("fetch",transport);
+    const response=await call(request);
+    expect(response.status).toBe(200);
+    expect(transport).toHaveBeenCalledTimes(2);
+    const retryBody=JSON.parse(String(transport.mock.calls[1][1].body));
+    expect(retryBody.messages[0].content).toContain("Recheck");
+    const output=await response.json();
+    expect(output.allWordsUsed).toBe(true);
+    const completed=recordAnswer(store,last,output);
+    expect(completed.session).toMatchObject({completed:1,phase:"passed"});
+    expect(completed.stats["seed-0"].success).toBe(1);
+    expect(completed.stats["seed-2"]).toMatchObject({success:1,failed:1});
+  });
+
+  it("при двух ошибочных разборах сохраняет черновик, зачтённые слова и статистику",async()=>{
+    vi.stubEnv("OPENAI_API_KEY","test-key");
+    const request={...partialRequest,words:seedWords.slice(2,3),answer:last};
+    const invalid={...demoEvaluate(request),wordAnalysis:[]};
+    const provider=vi.fn().mockResolvedValueOnce(completion(invalid)).mockResolvedValueOnce(completion(invalid));
+    const transport=vi.fn(async (url:string)=>url==="/api/tutor" ? call(request) : provider());
+    vi.stubGlobal("fetch",transport);
+    const store={...respond(initialStore(),first),draft:last};
+    const commit=vi.fn();
+    await expect(submitAnswer(request,commit)).rejects.toThrow("Не удалось проверить ответ. Попробуйте ещё раз.");
+    expect(provider).toHaveBeenCalledTimes(2);
+    expect(commit).not.toHaveBeenCalled();
+    expect(store.draft).toBe(last);
+    expect(store.session?.targets.map(item=>item.status)).toEqual(["correct","correct","missing"]);
+    expect(store.stats["seed-2"]).toMatchObject({success:0,failed:1});
+  });
+
+  it.each([
+    [401,"invalid_api_key",503,"OpenAI отклонил ключ"],
+    [429,"insufficient_quota",429,"Квота OpenAI исчерпана"],
+    [429,"rate_limit_exceeded",429,"Временный лимит"],
+  ])("объясняет ошибку поставщика %s (%s) без повтора и сырых данных",async(status,code,expected,message)=>{
+    vi.stubEnv("OPENAI_API_KEY","test-key");
+    const transport=vi.fn().mockResolvedValue(new Response(JSON.stringify({error:{message:"provider details",code}}),{status}));
+    vi.stubGlobal("fetch",transport);
+    const response=await call(partialRequest);
+    expect(response.status).toBe(expected);
+    const output=await response.text();
+    expect(output).toContain(message);
+    expect(output).not.toContain("provider details");
+    expect(transport).toHaveBeenCalledOnce();
+  });
+
+  it("останавливает запрос OpenAI по общему тайм-ауту",async()=>{
+    vi.stubEnv("OPENAI_API_KEY","test-key");
+    const deadline=new AbortController();
+    const timeout=vi.spyOn(AbortSignal,"timeout").mockReturnValue(deadline.signal);
+    const transport=vi.fn(async ()=>{
+      deadline.abort(new DOMException("Timeout","TimeoutError"));
+      throw deadline.signal.reason;
+    });
+    vi.stubGlobal("fetch",transport);
+    try {
+      const response=await call(partialRequest);
+      expect(response.status).toBe(504);
+      expect((await response.json()).error).toContain("не ответил вовремя");
+      expect(timeout).toHaveBeenCalledWith(24_000);
+      expect(transport).toHaveBeenCalledOnce();
+    } finally { timeout.mockRestore(); }
+  });
+
   it("преобразует сбой поставщика в понятную ошибку",async()=>{
     vi.stubEnv("OPENAI_API_KEY","test-key");
     vi.stubGlobal("fetch",vi.fn().mockResolvedValue(new Response(JSON.stringify({error:{message:"Unavailable"}}),{status:500})));

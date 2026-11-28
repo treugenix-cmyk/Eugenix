@@ -118,7 +118,7 @@ export function ConversationPanel({session,draft,busy,error,onDraft,onSend,onNex
       </div>
       <div className="chat-controls">
         {error && <div className="notice danger" role="alert"><CircleAlert size={17}/>{error}</div>}
-        {session.phase==="answer" && missing.length>0 && <div className="notice danger" role="status"><CircleAlert size={17}/><span><strong>Не все слова использованы.</strong> Осталось: {missing.map(item=>item.word.term).join(", ")}.</span></div>}
+        {session.phase==="answer" && missing.length>0 && <div className="notice danger" role="status"><CircleAlert size={17}/><span><strong>Зачтено {session.targets.filter(item=>item.status==="correct").length} из {session.targets.length}.</strong> Осталось: {missing.map(item=>item.word.term).join(", ")}.</span></div>}
         {session.phase==="answer" && <>
           <div className="chat-actions"><button className="text-button" disabled={!!busy} onClick={onSkip}><SkipForward size={15}/> Пропустить задание</button></div>
           <MessageInput value={draft} onChange={onDraft} onSend={onSend} disabled={!!busy} busy={!!busy}/>

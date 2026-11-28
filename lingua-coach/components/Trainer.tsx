@@ -2,9 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { BookOpen, ChartNoAxesColumnIncreasing, FlaskConical, Languages, MessageCircle, Moon, Plus, Settings2, Sparkles, Sun } from "lucide-react";
-import { AIService } from "../lib/ai-service";
+import { AIService, submitAnswer } from "../lib/ai-service";
 import { settingsSchema } from "../lib/schema";
-import { advanceTask, begin, finish, initialStore, makeRequest, nextWords, prepareSession, recordAnswer, skipTask, type Store } from "../lib/session";
+import { advanceTask, begin, finish, initialStore, makeRequest, nextWords, prepareSession, skipTask, type Store } from "../lib/session";
 import { StorageService } from "../lib/storage";
 import { ConversationPanel } from "./ConversationPanel";
 import { SessionSettings } from "./SessionSettings";
@@ -95,9 +95,9 @@ export default function Trainer() {
     if (!answer || !active || active.phase!=="answer") return;
     void run("Проверяем ответ…",async ()=>{
       const pending=active.targets.filter(target=>target.status!=="correct").map(target=>target.word);
-      const evaluation=await AIService.evaluate(makeRequest(active.settings,active.topic,pending,active.messages,active.completed+active.skipped,answer));
+      const request=makeRequest(active.settings,active.topic,pending,active.messages,active.completed+active.skipped,answer);
+      await submitAnswer({...request,answer},commit);
       setAutoBlocked(false);
-      commit(value=>recordAnswer(value,answer,evaluation));
     });
   }
   function start() {

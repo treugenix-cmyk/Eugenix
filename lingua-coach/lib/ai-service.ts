@@ -1,5 +1,6 @@
 import { evaluationSchema, questionSchema, type Evaluation, type Question, type TutorRequest } from "./schema";
 import { demoEvaluate, demoQuestion } from "./demo";
+import { recordAnswer, type Store } from "./session";
 
 async function requestTutor(input: TutorRequest) {
   const response = await fetch("/api/tutor", {
@@ -21,3 +22,8 @@ export const AIService = {
     return input.settings.mode === "demo" ? demoEvaluate(input) : evaluationSchema.parse(await requestTutor(input));
   },
 };
+
+export async function submitAnswer(input: TutorRequest & {answer:string}, commit:(update:(store:Store)=>Store)=>void) {
+  const evaluation = await AIService.evaluate(input);
+  commit(store => recordAnswer(store,input.answer,evaluation));
+}
