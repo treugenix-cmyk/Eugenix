@@ -128,7 +128,7 @@ export class VoiceService {
     return result.data;
   }
 
-  async startRecording(language:string,onText:Capture["onText"]) {
+  async startRecording(language:string,onText:Capture["onText"],{preview=true}:{preview?:boolean}={}) {
     if (this.capture) return;
     if (!navigator.mediaDevices?.getUserMedia || typeof AudioContext==="undefined" || typeof AudioWorkletNode==="undefined") {
       this.update({error:"Запись недоступна в этом браузере. Откройте приложение по HTTPS в современном браузере."});return;
@@ -171,7 +171,7 @@ export class VoiceService {
       };
       this.update({recording:"recording"});
       source.connect(node).connect(context.destination);
-      capture.timer=setInterval(()=>void this.preview(capture),3500);
+      if (preview) capture.timer=setInterval(()=>void this.preview(capture),3500);
     } catch (error) {
       if (this.capture!==capture) return;
       this.cancelRecording();

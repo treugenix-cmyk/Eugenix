@@ -149,11 +149,10 @@ export function DictationStatus() {
   if (recording==="idle") return null;
   return <div className="dictation-status">
     {recording==="recording" && <span className="voice-wave" aria-hidden="true">{[0.4,0.7,1,0.7,0.4].map((factor,index)=><i key={index} style={{height:`${4+16*level*factor}px`}}/>)}</span>}
-    <span role="status">{{starting:"Запрашиваем доступ…",recording:"Идёт запись",paused:"Запись на паузе",processing:"Распознаём запись…"}[recording]}</span>
+    <span role="status">{{starting:"Запрашиваем доступ…",recording:"Идёт запись",paused:"Запись на паузе",processing:"Распознаём…"}[recording]}</span>
     <span className="speech-buttons">
       {(recording==="recording" || recording==="paused") && <>
         <button type="button" className="icon" aria-label={recording==="recording"?"Приостановить запись":"Продолжить запись"} onClick={()=>recording==="recording" ? service.pauseRecording() : service.resumeRecording()}>{recording==="recording"?<Pause size={15}/>:<Play size={15}/>}</button>
-        <button type="button" className="icon" aria-label="Завершить запись" onClick={()=>void service.stopRecording()}><Square size={15}/></button>
       </>}
       <button type="button" className="icon" aria-label="Отменить запись" onClick={()=>service.cancelRecording()}><X size={16}/></button>
     </span>

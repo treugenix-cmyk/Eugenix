@@ -91,15 +91,13 @@ h1, h2, h3, p { margin: 0; }
 .text-button, .feedback-link { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: 13px; min-height: 30px; }
 .text-button:hover, .feedback-link:hover { color: var(--accent); }
 .feedback-link { color: var(--accent); }
-.input-box { display: flex; align-items: center; padding: 7px 8px 7px 12px; gap: 7px; border: 1px solid var(--line); border-radius: 11px; background: var(--inset); }
+.input-box { display: flex; padding: 7px 12px; border: 1px solid var(--line); border-radius: 11px; background: var(--inset); }
 .input-box:focus-within { border-color: var(--accent); }
-.input-box textarea { flex: 1; min-width: 0; resize: none; background: transparent; padding: 7px 3px; min-height: 39px; max-height: 70px; outline: none; font-size: 15px; }
+.input-box textarea { flex: 1; min-width: 0; resize: none; background: transparent; padding: 7px 3px; min-height: 64px; outline: none; font-size: 15px; }
 .input-box textarea:focus-visible { outline: none; }
 .input-box textarea::placeholder { color: var(--dim); }
-.send { width: 39px; height: 39px; border-radius: 8px; display: grid; place-items: center; flex: none; }
+.send { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; flex: none; }
 .send:disabled { opacity: .72; }
-.keyboard { display: flex; gap: 16px; margin-top: 7px; font-size: 11px; color: var(--dim); }
-.keyboard span { display: inline-flex; align-items: center; gap: 4px; }
 .vocabulary-panel { padding: 8px; flex: none; }
 .section-heading h2, .surface h2 { font-size: 18px; font-weight: 700; letter-spacing: -.015em; }
 .section-heading p { color: var(--muted); font-size: 13px; }
@@ -226,8 +224,11 @@ td:first-child { min-width: 100px; }
 .message-voice { justify-content: start; }
 .learner .message-voice { justify-content: end; }
 .composer-voice-tools .skip-task { width: 44px; height: 44px; }
-.composer-voice-tools .keyboard { flex: 1; margin-top: 0; }
-.mic-button { color: var(--accent); width: 36px; height: 39px; }
+.composer-voice-tools { justify-content: space-between; margin-top: 4px; }
+.composer-actions { display: flex; align-items: center; gap: 4px; }
+.composer-actions .icon { width: 44px; height: 44px; }
+.mic-button { color: var(--accent); }
+.mic-button.recording-stop { border-radius: 50%; background: var(--red-bg); color: var(--red); }
 .dictation-status { gap: 7px; color: var(--muted); min-height: 34px; font-size: 13px; }
 .dictation-status .speech-buttons { margin-inline-start: auto; }
 .voice-wave { display: inline-flex; gap: 2px; align-items: center; height: 20px; color: var(--red); }
@@ -239,7 +240,6 @@ td:first-child { min-width: 100px; }
 .voice-history-actions select { min-height: 40px; }
 .spoken-word { color: var(--accent-ink); background: var(--accent); border-radius: 3px; }
 @media (max-width: 720px) {
-  .composer-voice-tools .keyboard { visibility: hidden; }
   .sidebar nav .nav-item { width: auto; flex-shrink: 0; }
 }
 
@@ -363,6 +363,5 @@ body:has(.app-shell[data-theme="dark"]) { background: #101116; }
   .new-session, .manager-tools .button { min-height: 42px; }
   .chat-scroll { min-block-size: max(13rem, 34dvh); }
   .input-box textarea { font-size: 16px; }
-  .mic-button, .send { min-width: 44px; min-height: 44px; }
   .dictionary-card .icon { min-width: 40px; min-height: 40px; }
 }

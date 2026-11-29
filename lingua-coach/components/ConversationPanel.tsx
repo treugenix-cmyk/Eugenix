@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowDown, Check, ChevronDown, CircleAlert, CornerDownLeft, LoaderCircle, Mic, Save, Send, SkipForward, Sparkles, X } from "lucide-react";
+import { ArrowDown, Check, ChevronDown, CircleAlert, LoaderCircle, Mic, Save, SkipForward, Sparkles, Square, X } from "lucide-react";
 import type { Evaluation, Message } from "../lib/schema";
 import type { Session, Target as TargetWord } from "../lib/session";
 import { sessionLanguage } from "../lib/voice-config";
@@ -27,41 +27,43 @@ export function ChatMessage({id,message,language,onFeedback}:{id:string;message:
 export function MessageInput({value,onChange,onSend,onSkip,disabled,busy}:{value:string;onChange:(value:string)=>void;onSend:()=>void;onSkip:()=>void;disabled:boolean;busy:boolean}) {
   const {service,settings,saveText}=useVoice();
   const {recording}=useVoiceState();
-  const [preview,setPreview]=useState("");
   const listening=recording!=="idle";
-  const combine=(text:string)=>[value.trim(),text].filter(Boolean).join(" ").slice(0,4000);
+  const canStop=recording==="recording" || recording==="paused";
+  const micLabel=canStop ? "Остановить запись" : "Начать диктовку";
   useEffect(()=>()=>service.cancelRecording(),[service]);
 
   function record() {
-    setPreview("");
     void service.startRecording(settings.language,(text,final)=>{
-      setPreview(text);
       if (final) {
-        onChange(combine(text));
+        onChange([value,text].filter(Boolean).join(value && /\s$/.test(value) ? "" : " ").slice(0,4000));
         saveText(text,settings.language);
       }
-    });
+    },{preview:false});
   }
 
-  return <form className="composer" onSubmit={event=>{event.preventDefault();if (!listening && !disabled) onSend();}}>
+  return <form className="composer" onSubmit={event=>{
+    event.preventDefault();
+    if (!listening && !disabled && value.trim()) onSend();
+  }}>
     <div className="input-box">
-      <textarea aria-label="Ваш ответ" maxLength={4000} rows={2} placeholder="Напишите свой ответ…" value={listening && preview ? combine(preview) : value} disabled={disabled} readOnly={listening}
-        onChange={event=>onChange(event.target.value)} onKeyDown={event=>{
-          if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {event.preventDefault();if (!listening && !disabled) onSend();}
-        }}/>
-      <button type="button" className="icon mic-button" aria-label="Начать диктовку" title="Микрофон"
-        disabled={disabled || listening} onClick={record}><Mic size={19}/></button>
-      <button className="send" type="submit" title="Отправить ответ" aria-label="Отправить ответ" disabled={disabled || listening || !value.trim()}>{busy ? <LoaderCircle className="spin" size={19}/> : <Send size={19}/>}</button>
+      <textarea aria-label="Ваш ответ" maxLength={4000} rows={3} placeholder="Напишите свой ответ…" value={value}
+        disabled={disabled} readOnly={listening} onChange={event=>onChange(event.target.value)}/>
     </div>
-    <DictationStatus/>
     <div className="composer-voice-tools">
       <button type="button" className="icon skip-task" aria-label="Пропустить задание" title="Пропустить задание"
         disabled={disabled || listening} onClick={onSkip}><SkipForward size={18} aria-hidden="true"/></button>
-      <div className="keyboard"><span><CornerDownLeft size={13}/> Enter — отправить</span><span>Shift + Enter — новая строка</span></div>
-      <SpeechButtons id="draft" text={value}/>
-      <button type="button" className="icon" title="Сохранить ответ в историю" aria-label="Сохранить ответ в историю"
-        disabled={listening || !value.trim()} onClick={()=>saveText(value,"auto")}><Save size={15}/></button>
+      <div className="composer-actions">
+        <SpeechButtons id="draft" text={value} label="Озвучить ответ"/>
+        <button type="button" className={`icon mic-button${canStop ? " recording-stop" : ""}`} aria-label={micLabel} title={micLabel}
+          disabled={disabled || (listening && !canStop)} onClick={canStop ? ()=>void service.stopRecording() : record}>
+          {canStop ? <Square size={15} fill="currentColor" aria-hidden="true"/> : <Mic size={19} aria-hidden="true"/>}
+        </button>
+        <button className="send" type="submit" title="Отправить ответ" aria-label="Отправить ответ" disabled={disabled || listening || !value.trim()}>
+          {busy ? <LoaderCircle className="spin" size={22} aria-hidden="true"/> : <Check size={24} aria-hidden="true"/>}
+        </button>
+      </div>
     </div>
+    <DictationStatus/>
   </form>;
 }
 
@@ -116,7 +118,6 @@ export function ConversationPanel({session,draft,busy,error,onDraft,onSend,onNex
   const scroll=useRef<HTMLDivElement>(null);
   const [feedback,setFeedback]=useState<Message|null>(null);
   useEffect(()=>{const element=scroll.current;if (element) element.scrollTop=element.scrollHeight;},[session.messages.length,busy]);
-  const missing = session.targets.filter(item=>item.status==="missing" || item.status==="incorrect");
   const item = Math.min(session.settings.tasks,session.completed + session.skipped + (session.phase==="answer" ? 1 : 0));
   return <div className="training">
     <section className="conversation" aria-label="Диалог">
@@ -135,7 +136,6 @@ export function ConversationPanel({session,draft,busy,error,onDraft,onSend,onNex
       </div>
       <div className="chat-controls">
         {error && <div className="notice danger" role="alert"><CircleAlert size={17}/>{error}</div>}
-        {session.phase==="answer" && missing.length>0 && <div className="notice danger" role="status"><CircleAlert size={17}/><span>Осталось: {missing.map(item=>item.word.term).join(", ")}.</span></div>}
         {session.phase==="answer" && <MessageInput value={draft} onChange={onDraft} onSend={onSend} onSkip={onSkip} disabled={!!busy} busy={!!busy}/>}
         {session.phase==="passed" && <button className="button success" disabled={!!busy} onClick={onNext}><Check size={18}/> Слова использованы — продолжить</button>}
         {session.phase==="next" && <button className="button" disabled={!!busy} onClick={onNext}><ArrowDown size={17}/> Продолжить сессию</button>}
