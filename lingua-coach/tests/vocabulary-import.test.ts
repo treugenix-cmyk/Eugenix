@@ -1,6 +1,6 @@
 import { utils, write } from "@e965/xlsx";
 import { describe, expect, it } from "vitest";
-import { defaults, type Word } from "../lib/schema";
+import { defaults, wordSchema, type Word } from "../lib/schema";
 import { prepareSession } from "../lib/session";
 import { importWords, previewImport, readTextImport, readVocabularyFile } from "../lib/vocabulary-import";
 
@@ -60,4 +60,32 @@ describe("импорт словаря",()=>{
     expect(previewImport(txt,[],"English")[0]).toMatchObject({term:"hello",translation:"привет"});
     await expect(readVocabularyFile(new File(["hello,привет"],"fake.xls"))).rejects.toThrow(/не похож/);
   });
+
+  it("imports several translations and complete examples from mixed separators",()=>{
+    const rows=previewImport(readTextImport([
+      "well-known; известный, известный, знаменитый; Dr. Smith used 3.14 in the example. This is a second sentence. This is a second sentence.",
+      "eventually — в конце, со временем; Eventually, it worked. We kept trying.",
+      "check-in - регистрация; We completed check-in.",
+      "take into account–учитывать",
+      ";ошибка;No word.",
+    ].join("\n")),[],"English");
+    expect(rows.map(row=>row.status)).toEqual(["new","new","new","new","error"]);
+    expect(rows[0].translations).toEqual(["известный","знаменитый"]);
+    expect(rows[0].examples).toEqual(["Dr. Smith used 3.14 in the example.","This is a second sentence."]);
+    expect(rows[2].term).toBe("check-in");
+    expect(rows[3].examples).toEqual([]);
+    const [word]=importWords(rows,"English","Русский");
+    expect(word.translationDetails?.language).toBe("ru");
+    expect(word.examples?.map(item=>item.text)).toEqual(rows[0].examples);
+  });
+
+  it("preserves more than ten translations and three examples in validated storage",()=>{
+    const translations=Array.from({length:15},(_,index)=>`translation ${index}`);
+    const examples=Array.from({length:8},(_,index)=>`This is example ${index}.`);
+    const rows=previewImport(readTextImport(JSON.stringify([{word:"example",translations,examples}]),"json"),[],"English");
+    const [word]=importWords(rows,"English","Français");
+    expect(wordSchema.parse(word).translationDetails).toMatchObject({language:"fr",variants:translations.map(text=>({text,kind:"translation"}))});
+    expect(wordSchema.parse(word).examples?.map(item=>item.text)).toEqual(examples);
+  });
+
 });

@@ -1,118 +1,146 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { Languages, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
-import type { DictionaryTranslation, Word } from "../lib/schema";
-import type { WordStats } from "../lib/vocabulary";
-import { sessionLanguage } from "../lib/voice-config";
-import { SpeechButtons, SpokenText, useVoice } from "./VoiceControls";
+import {type ReactNode} from "react";
+import {Trash2} from "lucide-react";
+import {isStudyPhrase,phraseCacheKey,examplesOf,suggestionKey,translationsOf,type SuggestionRequest} from "../lib/dictionary-suggestions";
+import {applyOptionFields,editExampleTranslation,toggleOption,uniqueOptions,type OptionKind} from "../lib/dictionary-options";
+import {maxWordExamples,maxWordTranslations,type Settings,type Word} from "../lib/schema";
+import {setWordTranslation,withWordExamples} from "../lib/vocabulary";
+import {sessionLanguage} from "../lib/voice-config";
+import {SpeechButtons} from "./VoiceControls";
+import {lexicalOf,type EnglishDialect} from "../lib/english-lexical";
+import {CardActions,CompactOptions,DictionaryExample,DropdownList,optionRows,useDictionarySuggestions,useOptionDraft} from "./DictionaryOptions";
+import {HanziEdit} from "./HanziEdit";
 
-type Props = {
-  word:Word;
-  stats:WordStats;
-  onEdit:()=>void;
-  onDelete:()=>void;
-  onTranslate:(word:Word,translation:DictionaryTranslation)=>boolean;
-};
+const listFields:Record<OptionKind,(keyof Word)[]>={translation:["translation","translationDetails"],synonym:["savedSynonyms"],
+  phrase:["phrases"],example:["example","examples","archivedExamples"]};
 
-function TranslationList({id,translation}:{id:string;translation:DictionaryTranslation}) {
-  return <ul className="dictionary-variants">
-    {translation.variants.map(({text,kind},index)=>{
-      const variantId=`${id}-${index}-${text}`;
-      return <li key={variantId} className="dictionary-row dictionary-translation">
-        <div>
-          <p lang={translation.language==="auto"?undefined:translation.language}><SpokenText id={variantId} text={text}/></p>
-          {kind==="explanation" && <small>Пояснение</small>}
-        </div>
-        <SpeechButtons id={variantId} text={text} language={translation.language} label={`Озвучить перевод ${index+1}`}/>
-      </li>;
-    })}
-  </ul>;
-}
-
-export function DictionaryCard({word,stats,onEdit,onDelete,onTranslate}:Props) {
-  const {service}=useVoice();
-  const [pending,setPending]=useState(false);
-  const [error,setError]=useState("");
-  const [proposal,setProposal]=useState<{original:Word;translation:DictionaryTranslation}|null>(null);
-  const controller=useRef<AbortController|null>(null);
-  useEffect(()=>()=>controller.current?.abort(),[]);
-
+export function DictionaryCard({word:savedWord,settings,onDelete,deleteLabel,membership,onUpdate,lexical}:{
+  word:Word;settings:Settings;onDelete:()=>void;deleteLabel?:string;membership?:ReactNode;
+  onUpdate:(update:(value:Word)=>Word|undefined)=>boolean;
+  lexical?:{dialect:EnglishDialect;failed:boolean;onRetry:()=>void};
+}) {
+  const list=useOptionDraft<OptionKind,Word>(savedWord,({original,value,panel})=>onUpdate(current=>{
+    if (current.term!==original.term) return;
+    const next=applyOptionFields(current,original,value,listFields[panel]);
+    if (!next) return;
+    const cached=value.optionBank?.[panel];
+    return cached!==original.optionBank?.[panel] && cached
+      ? {...next,optionBank:{...next.optionBank,[panel]:cached}} : next;
+  }));
+  const draft=list.draft;
+  const kind=draft?.panel ?? null;
+  const word=draft ? {...applyOptionFields(savedWord,draft.original,draft.value,listFields[draft.panel]) ?? draft.value,
+    optionBank:draft.value.optionBank} : savedWord;
+  const updateList=(update:(current:Word)=>Word|undefined)=>!!draft && list.update(draft.id,update);
+  const lang=sessionLanguage(word.language);
   const termId=`dictionary-${word.id}`;
-  const translationId=`${termId}-translation`;
-  const spokenLanguage=sessionLanguage(word.language);
-  const source=word.language==="English" || word.language==="Русский" ? word.language : null;
+  const lexicalData=lexical && lexicalOf(word,lexical.dialect);
+  const ipa=word.ipaOverride ?? lexicalData?.ipa ?? word.englishLexical?.ipa ?? "";
+  const translations=translationsOf(word).flatMap(item=>item.kind==="translation" && !word.translationDetails ? item.text.split(",").map(text=>({...item,text:text.trim()})).filter(item=>item.text) : [item]);
+  const examples=examplesOf(word);
+  const selected:Record<OptionKind,string[]>={translation:translations.map(item=>item.text),example:examples.map(item=>item.text),synonym:word.savedSynonyms ?? [],phrase:word.phrases ?? []};
+  const cacheKey=word.term;
+  const requestKey=kind==="phrase" ? phraseCacheKey(word.language,word.term) : cacheKey;
+  const record=kind ? word.optionBank?.[kind] : undefined;
+  const useLexical=kind==="synonym" && !!lexical;
+  const input:SuggestionRequest|null=kind && !useLexical ? {
+    action:"dictionary-suggestions",kind,term:word.term,source:word.language,native:"Русский",level:settings.level,
+    translations:selected.translation.slice(0,maxWordTranslations),examples:selected.example.slice(0,maxWordExamples),
+  } : null;
+  const status=useDictionarySuggestions(input,record?.key===requestKey,(items,phraseDetails)=>!!kind && updateList(current=>current.term===cacheKey ? {
+    ...current,optionBank:{...current.optionBank,[kind]:{key:requestKey,phraseDetails,items:uniqueOptions([...items,...(current.optionBank?.[kind]?.items ?? [])])}},
+  } : undefined),JSON.stringify([word.id,draft?.id,kind,cacheKey]));
 
-  function apply(original:Word,translation:DictionaryTranslation) {
-    if (!onTranslate(original,translation)) setError("Карточка изменилась. Запросите перевод заново.");
-    setProposal(null);
+  const visible=(type:OptionKind,items:string[])=>type==="phrase" ? items.filter(text=>isStudyPhrase(text,word.language)) : items;
+  function changeOption(type:OptionKind,text:string) {
+    if (type==="phrase" && !isStudyPhrase(text,word.language)) return false;
+    if (type==="synonym" && suggestionKey(text)===suggestionKey(word.term)) return false;
+    const key=suggestionKey(text);
+    return updateList(current=>{
+      if (current.term!==cacheKey) return;
+      const currentExamples=examplesOf(current);
+      const currentTranslations=translationsOf(current).flatMap(item=>!current.translationDetails ? item.text.split(",").map(text=>({...item,text:text.trim()})).filter(item=>item.text) : [item]);
+      const currentSelected={translation:currentTranslations.map(item=>item.text),example:currentExamples.map(item=>item.text),synonym:current.savedSynonyms ?? [],phrase:current.phrases ?? []};
+      const choices=toggleOption(currentSelected[type],text);
+      const items=uniqueOptions([...(current.optionBank?.[type]?.items ?? []),text]);
+      const next={...current,optionBank:{...current.optionBank,[type]:{...current.optionBank?.[type],key:current.optionBank?.[type]?.key ?? "",items}}};
+      if (type==="synonym") return {...next,savedSynonyms:choices};
+      if (type==="phrase") return {...next,phrases:choices};
+      if (type==="translation") return setWordTranslation(next,{language:"ru",variants:choices.map(text=>currentTranslations.find(item=>suggestionKey(item.text)===suggestionKey(text)) ?? {text,kind:"translation"})});
+      const active=currentExamples.find(item=>suggestionKey(item.text)===key);
+      const archive=current.archivedExamples ?? [];
+      return active ? withWordExamples({...next,archivedExamples:[...archive,active]},currentExamples.filter(item=>item!==active))
+        : withWordExamples({...next,archivedExamples:archive.filter(item=>suggestionKey(item.text)!==key)},[...currentExamples,archive.find(item=>suggestionKey(item.text)===key) ?? {text,translation:""}]);
+    });
   }
 
-  async function suggest() {
-    if (!source || controller.current) return;
-    const operation=new AbortController();
-    controller.current=operation;
-    setError("");setPending(true);setProposal(null);
-    try {
-      const translation=await service.translateWord(word.term,source,operation.signal);
-      if (operation.signal.aborted) return;
-      if (word.translation || word.translationDetails) setProposal({original:word,translation});
-      else apply(word,translation);
-    } catch (error) {
-      if (!operation.signal.aborted) setError(error instanceof Error ? error.message : "Не удалось подобрать перевод.");
-    } finally {
-      controller.current=null;
-      if (!operation.signal.aborted) setPending(false);
-    }
+  function editExample(text:string,value:string) {
+    const replacement=value.trim(),key=suggestionKey(text),nextKey=suggestionKey(replacement);
+    return updateList(current=>{
+      if (!nextKey || current.term!==cacheKey) return;
+      const currentExamples=examplesOf(current);
+      const archive=current.archivedExamples ?? [];
+      const record=current.optionBank?.example;
+      if ([...currentExamples.map(item=>item.text),...archive.map(item=>item.text),...(record?.items ?? [])].some(
+        item=>suggestionKey(item)!==key && suggestionKey(item)===nextKey)) return;
+      if (text===replacement) return current;
+      const replace=(items:typeof currentExamples)=>items.map(item=>suggestionKey(item.text)===key ? {text:replacement,translation:""} : item);
+      return withWordExamples({...current,archivedExamples:replace(archive),optionBank:{...current.optionBank,
+        example:{key:record?.key ?? "",items:uniqueOptions([...(record?.items ?? []).filter(item=>suggestionKey(item)!==key),replacement])},
+      }},replace(currentExamples));
+    });
   }
 
-  return <article className="dictionary-card">
-    <div className="dictionary-row">
-      <h3 lang={spokenLanguage}><SpokenText id={termId} text={word.term}/></h3>
-      <div className="dictionary-card-actions">
-        <SpeechButtons id={termId} text={word.term} language={spokenLanguage} label="Озвучить слово"/>
-        <details className="dictionary-menu" onKeyDown={event=>{
-          if(event.key==="Escape" && event.currentTarget.open){
-            event.currentTarget.open=false;event.currentTarget.querySelector("summary")?.focus();
-          }
-        }}>
-          <summary className="icon" aria-label={`Действия со словом ${word.term}`}><MoreHorizontal size={20}/></summary>
-          <div className="dictionary-menu-items" onClick={event=>{event.currentTarget.closest("details")!.open=false;}}>
-            <button type="button" className="nav-item" aria-label={`Редактировать ${word.term}`} onClick={onEdit}><Pencil size={16}/> Редактировать</button>
-            <button type="button" className="nav-item" aria-label={`Удалить ${word.term}`} onClick={onDelete}><Trash2 size={16}/> Удалить</button>
-          </div>
-        </details>
+  function dropdown(type:OptionKind) {
+    if (kind!==type) return null;
+    const suggested=uniqueOptions([...(record?.items ?? []),...(useLexical ? lexicalData?.synonyms ?? [] : [])]);
+    return <DropdownList key={draft?.id} kind={type} onConfirm={list.confirm} onCancel={()=>list.setPanel(null)} rows={optionRows(visible(type,selected[type]),visible(type,suggested))} phraseLanguage={type==="phrase" ? lang : undefined} phraseDetails={record?.phraseDetails} {...status}
+      error={status.error ?? (useLexical && lexical?.failed ? "Не удалось получить синонимы." : undefined)}
+      retry={useLexical ? lexical?.onRetry : status.retry}
+      onEdit={type==="example" ? (row,text)=>editExample(row.text,text) : undefined}
+      onToggle={row=>changeOption(type,row.text)} onAdd={text=>changeOption(type,text)}/>;
+  }
+
+  return <article className="dictionary-card lex-card">
+    <div className="lex-heading">
+      <div className="lex-spoken">
+        <SpeechButtons id={termId} text={word.term} language={lang} label="Озвучить слово" compact/>
+        <div className="lex-identity">
+          <strong><HanziEdit value={word.term} label="Редактировать слово" textTrigger maxLength={120} onSave={value=>{
+            const saved=onUpdate(current=>{
+              const term=value.trim();
+              return term===current.term ? current : {...current,term,ipaOverride:undefined,englishLexical:undefined,optionBank:undefined};
+            });
+            if (saved) list.setPanel(null);
+            return saved;
+          }}/></strong>
+          {lexical && <span className="lex-reading"><HanziEdit value={ipa} label="Редактировать транскрипцию" placeholder="Добавить транскрипцию" textTrigger maxLength={250}
+            onSave={value=>onUpdate(current=>({...current,ipaOverride:value.trim().replace(/^\/|\/$/g,"")}))}>{`/${ipa}/`}</HanziEdit></span>}
+        </div>
       </div>
+      <button type="button" className="icon" title={deleteLabel ?? "Удалить слово"} aria-label={deleteLabel ?? `Удалить ${word.term}`} onClick={onDelete}><Trash2 size={17}/></button>
     </div>
-    {word.translationDetails ? <TranslationList id={translationId} translation={word.translationDetails}/>
-      : word.translation && <div className="dictionary-row dictionary-translation">
-        <p><SpokenText id={translationId} text={word.translation}/></p>
-        <SpeechButtons id={translationId} text={word.translation} label="Озвучить перевод"/>
-      </div>}
-    {source && <button type="button" className="button dictionary-lookup" disabled={pending} onClick={()=>void suggest()}>
-      <Languages size={15}/> {pending ? "Подбираем перевод…" : "Подобрать перевод"}
-    </button>}
-    {error && <p className="notice danger" role="alert">{error}</p>}
-    {proposal && <div className="dictionary-proposal">
-      <h4>Предлагаемый перевод</h4>
-      <TranslationList id={`${translationId}-proposal`} translation={proposal.translation}/>
-      <div className="dictionary-proposal-actions">
-        <button type="button" className="button primary" onClick={()=>apply(proposal.original,proposal.translation)}>Заменить перевод</button>
-        <button type="button" className="button" onClick={()=>setProposal(null)}>Оставить прежний</button>
-      </div>
-    </div>}
-    {word.examples ? <ul className="word-examples">
-      {word.examples.map(({text,translation},index)=><li key={index}>
-        <span lang={spokenLanguage}>{text}</span>{translation && <small>{translation}</small>}
-      </li>)}
-    </ul> : word.example && <p className="dictionary-example" lang={spokenLanguage}>{word.example}</p>}
-    <dl className="dictionary-stats">
-      <div><dt>Показы</dt><dd>{stats.shown}</dd></div>
-      <div><dt>Успешно</dt><dd>{stats.success}</dd></div>
-      <div><dt>Неудачно</dt><dd>{stats.failed}</dd></div>
-    </dl>
-    <div className="dictionary-row dictionary-footer">
-      <small>Последнее употребление: {stats.lastUsed ? new Date(stats.lastUsed).toLocaleDateString("ru-RU") : "—"}</small>
-    </div>
+    {translations.length>0 && <div className="lex-translation">{translations.map((item,index)=><span key={item.text}>
+      <HanziEdit value={item.text} label="Редактировать перевод" textTrigger maxLength={240} onSave={value=>(kind==="translation" ? updateList : onUpdate)(current=>{
+        const text=value.trim();
+        if (translations.some((entry,i)=>i!==index && suggestionKey(entry.text)===suggestionKey(text))) return;
+        return setWordTranslation(current,{language:"ru",variants:translations.map((entry,i)=>i===index ? {...entry,text} : entry)});
+      })}/>{index<translations.length-1 ? ", " : ""}
+    </span>)}</div>}
+    {dropdown("translation")}
+    <CompactOptions items={selected.synonym}/>{dropdown("synonym")}
+    {examples.map(example=><DictionaryExample key={JSON.stringify([word.term,example.text])} id={`${termId}-${example.text}`} text={example.text}
+      language={lang} translation={example.translation} removed={example.translationRemoved}
+      onTranslation={(value,manual)=>(kind==="example" ? updateList : onUpdate)(current=>{
+        if (current.term!==cacheKey) return;
+        const entries=examplesOf(current);
+        if (!entries.some(item=>item.text===example.text)) return;
+        return withWordExamples(current,entries.map(item=>item.text===example.text && (manual || (!item.translation && (!item.translationRemoved || example.translationRemoved)))
+          ? editExampleTranslation(item,value) : item));
+      })}/>)}
+    {dropdown("example")}
+    <CompactOptions items={visible("phrase",selected.phrase)}/>{dropdown("phrase")}
+    <CardActions panel={kind} onPanel={next=>list.setPanel(next==="association" ? null : next)} membership={membership}/>
   </article>;
 }

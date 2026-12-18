@@ -1,7 +1,9 @@
 "use client";
 
+import { SettingsSelect } from "./SettingsSelect";
+
 import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { History, Languages, Mic, Pause, Play, RotateCcw, Save, Square, Volume2, X } from "lucide-react";
+import { Mic, Pause, Play, RotateCcw, Square, Volume2, X } from "lucide-react";
 import { defaultVoiceSettings, sessionLanguage, voiceLanguages, voiceSamples, voices, type Voice, type VoiceEntry, type VoiceSettings } from "../lib/voice-config";
 import { VoiceService } from "../lib/voice-service";
 import type { Settings } from "../lib/schema";
@@ -16,8 +18,7 @@ function readLocal<T>(key:string,fallback:T):T {
 
 type VoiceContextValue = {
   service:VoiceService; settings:VoiceSettings; history:VoiceEntry[]; storageError:boolean;
-  setSettings:(settings:VoiceSettings)=>void; saveText:(text:string,language:string)=>void;
-  setTranslation:(id:string,translation:NonNullable<VoiceEntry["translation"]>)=>void; deleteEntry:(id:string)=>void;
+  setSettings:(settings:VoiceSettings)=>void; replaceHistory:(entries:VoiceEntry[])=>void; saveText:(text:string,language:string)=>void;
 };
 const VoiceContext=createContext<VoiceContextValue|null>(null);
 
@@ -59,9 +60,7 @@ export function VoiceProvider({children}:{children:React.ReactNode}) {
     const entry=existing ?? {id:crypto.randomUUID(),text:value,language,created:new Date().toISOString()};
     updateHistory([entry,...historyRef.current.filter(item=>item.id!==entry.id)].slice(0,100));
   }
-  return <VoiceContext.Provider value={{service,settings,history,storageError,setSettings:updateSettings,saveText,
-    setTranslation:(id,translation)=>updateHistory(historyRef.current.map(entry=>entry.id===id ? {...entry,translation} : entry)),
-    deleteEntry:id=>updateHistory(historyRef.current.filter(entry=>entry.id!==id)),
+  return <VoiceContext.Provider value={{service,settings,history,storageError,setSettings:updateSettings,replaceHistory:updateHistory,saveText,
   }}>{children}</VoiceContext.Provider>;
 }
 
@@ -77,54 +76,57 @@ export function useVoiceState() {
 }
 
 export function VoiceSettingsPanel({target}:{target:Settings["target"]}) {
-  const {settings,setSettings}=useVoice();
+  const {service,settings,setSettings}=useVoice();
   return <section className="surface voice-settings" aria-labelledby="voice-settings-title">
     <div className="section-heading"><div className="section-icon"><Mic size={19}/></div><div><h2 id="voice-settings-title">Голос</h2><p>Язык диктовки, голос и скорость озвучивания</p></div></div>
     <div className="settings-grid">
-      <label className="field">Язык диктовки
-        <select value={settings.language} onChange={event=>setSettings({...settings,language:event.target.value})}>
-          <option value="auto">Определять автоматически</option>
-          {Object.entries(voiceLanguages).map(([code,label])=><option key={code} value={code}>{label}</option>)}
-        </select>
-      </label>
-      <label className="field">Голос
-        <select value={settings.voice} onChange={event=>setSettings({...settings,voice:event.target.value as Voice})}>
-          {Object.entries(voices).map(([id,label])=><option key={id} value={id}>{label}</option>)}
-        </select>
-      </label>
+      <SettingsSelect label="Язык диктовки" value={settings.language} onChange={language=>setSettings({...settings,language})}
+        options={[{value:"auto",label:"Определять автоматически"},...Object.entries(voiceLanguages).map(([value,label])=>({value,label}))]}/>
+      <SettingsSelect label="Голос" value={settings.voice} onChange={voice=>setSettings({...settings,voice})}
+        options={(Object.keys(voices) as Voice[]).map(value=>({value,label:voices[value]}))}/>
       <label className="field">Скорость речи · {settings.speed}×
         <input type="range" min="0.5" max="2" step="0.1" value={settings.speed}
           onChange={event=>setSettings({...settings,speed:Number(event.target.value)})}/>
       </label>
     </div>
     <div className="voice-preview">
+      <label className="voice-autoplay">
+        <input type="checkbox" role="switch" checked={settings.autoTutor===true} onChange={event=>{
+          if (event.target.checked) service.unlockAudio();
+          else service.stopSpeech();
+          setSettings({...settings,autoTutor:event.target.checked});
+        }}/>
+        <span>Автоматическое озвучивание ответов AI-тьютора</span>
+      </label>
       <SpeechButtons id="settings-voice-preview" text={voiceSamples[target]} language={sessionLanguage(target)} preview/>
       <span className="voice-note">Выбор сохраняется в этом браузере. Облачные голоса синтезируются OpenAI.</span>
     </div>
   </section>;
 }
 
-export function SpeechButtons({id,text,language="auto",preview=false,label="Озвучить текст"}:{id:string;text:string;language?:string;preview?:boolean;label?:string}) {
+export function SpeechButtons({id,text,language="auto",preview=false,compact=false,stopOnRepeat=false,label="Озвучить текст"}:{id:string;text:string;language?:string;preview?:boolean;compact?:boolean;stopOnRepeat?:boolean;label?:string}) {
   const {service}=useVoice();
-  const {recording,playingId,lastPlayedId,playback}=useVoiceState();
+  const {recording,playingId,lastPlayedId,playback,tutorSpeechId}=useVoiceState();
   const active=playingId===id;
   const playing=active && playback==="playing";
   const paused=active && playback==="paused";
   const disabled=recording!=="idle" || !text.trim();
   const loading=active && playback==="loading";
-  const actionLabel=playing ? "Пауза озвучивания" : paused ? "Продолжить озвучивание" : preview ? "Прослушать пример" : label;
+  const stoppable=stopOnRepeat && (active || tutorSpeechId===id);
+  const actionLabel=stoppable ? "Остановить озвучивание" : playing ? "Пауза озвучивания" : paused ? "Продолжить озвучивание" : preview ? "Прослушать пример" : label;
   return <span className="speech-buttons">
     <button type="button" className={preview?"button":"icon"} aria-label={actionLabel} title={actionLabel}
-      disabled={disabled || loading} onClick={()=>{
-        if (playing) service.pauseSpeech();
+      disabled={disabled || (loading && !stopOnRepeat)} onClick={()=>{
+        if (stoppable) service.stopSpeech();
+        else if (playing) service.pauseSpeech();
         else if (paused) service.resumeSpeech();
         else void service.speakText(id,text,language);
       }}>
-      {playing?<Pause size={15}/>:paused?<Play size={15}/>:<Volume2 size={16}/>}
+      {stoppable?<Square size={16}/>:playing?<Pause size={15}/>:paused?<Play size={15}/>:<Volume2 size={16}/>}
       {preview && (loading ? "Готовим пример…" : actionLabel)}
     </button>
-    {active && <button type="button" className="icon" aria-label="Остановить озвучивание" title="Стоп" onClick={()=>service.stopSpeech()}><Square size={14}/></button>}
-    {lastPlayedId===id && <button type="button" className="icon" aria-label="Повторить озвучивание" title="Повторить" disabled={disabled}
+    {!compact && active && <button type="button" className="icon" aria-label="Остановить озвучивание" title="Стоп" onClick={()=>service.stopSpeech()}><Square size={14}/></button>}
+    {!compact && lastPlayedId===id && <button type="button" className="icon" aria-label="Повторить озвучивание" title="Повторить" disabled={disabled}
       onClick={()=>id==="draft" || preview ? void service.speakText(id,text,language) : void service.repeatSpeech()}><RotateCcw size={14}/></button>}
     {active && playback==="loading" && <span className="sr-only" role="status">Готовим озвучивание…</span>}
   </span>;
@@ -157,53 +159,4 @@ export function DictationStatus() {
       <button type="button" className="icon" aria-label="Отменить запись" onClick={()=>service.cancelRecording()}><X size={16}/></button>
     </span>
   </div>;
-}
-
-function VoiceHistoryItem({entry,targetLanguage,onUse}:{entry:VoiceEntry;targetLanguage:string;onUse:(text:string)=>void}) {
-  const {service,setTranslation,deleteEntry}=useVoice();
-  const [language,setLanguage]=useState(entry.translation?.language ?? targetLanguage);
-  const [error,setError]=useState("");
-  const [busy,setBusy]=useState(false);
-  const controller=useRef<AbortController|null>(null);
-  useEffect(()=>()=>controller.current?.abort(),[]);
-  async function translate() {
-    if (controller.current) return;
-    const active=new AbortController();
-    controller.current=active;
-    setError("");setBusy(true);
-    try { const translation=await service.translateText(entry.text,language,active.signal);if (!active.signal.aborted) setTranslation(entry.id,translation); }
-    catch (error) {if (!active.signal.aborted) setError(error instanceof Error?error.message:"Не удалось перевести текст.");}
-    finally {if (!active.signal.aborted) setBusy(false);controller.current=null;}
-  }
-
-  return <article className="voice-history-entry">
-    <div className="voice-text">
-      <p><SpokenText id={entry.id} text={entry.text}/></p>
-      <SpeechButtons id={entry.id} text={entry.text} language={entry.language}/>
-    </div>
-    {entry.translation && <div className="voice-text voice-translation">
-      <p lang={entry.translation.language}><SpokenText id={entry.id+"-translation"} text={entry.translation.text}/></p>
-      <SpeechButtons id={entry.id+"-translation"} text={entry.translation.text} language={entry.translation.language}/>
-    </div>}
-    <div className="voice-history-actions">
-      <button className="button" onClick={()=>onUse(entry.text)}>Вставить в ответ</button>
-      <label className="field"><span className="sr-only">Язык перевода</span>
-        <select value={language} onChange={event=>setLanguage(event.target.value)}>
-          {Object.entries(voiceLanguages).map(([id,name])=><option key={id} value={id}>{name}</option>)}
-        </select>
-      </label>
-      <button className="button" disabled={busy} onClick={()=>void translate()}><Languages size={15}/>{busy?"Переводим…":"Перевести"}</button>
-      <button className="icon" aria-label="Удалить из истории" onClick={()=>deleteEntry(entry.id)}><X size={16}/></button>
-    </div>
-    {error && <div className="notice danger" role="alert">{error}</div>}
-  </article>;
-}
-
-export function VoiceHistory({targetLanguage,onUse}:{targetLanguage:string;onUse:(text:string)=>void}) {
-  const {history}=useVoice();
-  return <section className="surface">
-    <div className="section-heading"><div className="section-icon"><History size={19}/></div><div><h2>Сохранённые тексты</h2><p>Записи и переводы из этого браузера</p></div></div>
-    {history.length ? history.map(entry=><VoiceHistoryItem key={entry.id} entry={entry} targetLanguage={targetLanguage} onUse={onUse}/>)
-      : <p className="voice-note">Завершите диктовку или сохраните текст кнопкой <Save size={15} aria-label="Сохранить в историю"/> возле поля ответа.</p>}
-  </section>;
 }

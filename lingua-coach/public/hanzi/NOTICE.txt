@@ -1,0 +1,20 @@
+Source: hanzi-writer-data 2.0.1, https://github.com/chanind/hanzi-writer-data
+Upstream: Make Me a Hanzi, https://github.com/skishore/makemeahanzi
+
+The JSON files are unmodified copies for a subset of characters.
+They are available under the Arphic Public License in ARPHICPL.TXT.
+
+structure.json contains a reformatted extract (2026-11-29) of
+Make Me a Hanzi dictionary.txt, SHA-256
+744bb05d5b0742e9ee35c37791f94d56a173349b3367569e7ca11e510364d203.
+It retains only IDS and stroke matches, along with a fingerprint of the
+corresponding medians from graphics.txt to guard against order mismatches.
+The extract, like dictionary.txt, is available under LGPL-3.0-or-later.
+See MMH-COPYING.txt, MMH-LGPL.txt, and MMH-GPL.txt.
+Source: https://github.com/skishore/makemeahanzi
+
+The v2 extract also includes the exact dictionary radical, used with the
+Hanzi Writer radStrokes indices when compatible with the explicit IDS matches.
+lib/hanzi-component-glosses.json contains Russian translations of a subset of
+definitions from the same dictionary, selected by exact Unicode symbol
+and checked English gloss. This extract is available under LGPL-3.0-or-later.

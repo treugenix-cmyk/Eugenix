@@ -50,7 +50,7 @@ export function applyWordTranslation(words:Word[],original:Word,translation:Dict
 }
 
 export function withWordExamples(word:Word,examples:WordExample[]):Word {
-  const cleaned=examples.map(({text,translation})=>({text:text.trim(),translation:translation.trim()}));
+  const cleaned=examples.map(example=>({...example,text:example.text.trim(),translation:example.translation.trim()}));
   if (cleaned.some(({text,translation})=>!text && translation)) throw new Error("Добавьте английское предложение к переводу примера.");
   const filled=cleaned.filter(({text})=>text);
   return {...word,example:filled[0]?.text ?? "",examples:filled.length ? filled : undefined};

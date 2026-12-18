@@ -33,7 +33,7 @@ export const voiceSamples: Record<Settings["target"], string> = {
   العربية:"مرحبًا! لنتحدث عن شيء تستمتع به.",
 };
 export type Voice = keyof typeof voices;
-export type VoiceSettings = {language:string;voice:Voice;speed:number};
+export type VoiceSettings = {language:string;voice:Voice;speed:number;autoTutor?:boolean};
 export type VoiceEntry = {id:string;text:string;language:string;created:string;translation?:{text:string;language:string}};
-export const defaultVoiceSettings:VoiceSettings = {language:"auto",voice:"nova",speed:1};
+export const defaultVoiceSettings:VoiceSettings = {language:"auto",voice:"nova",speed:1,autoTutor:false};
 export const sessionLanguage = (target:Settings["target"]) => sessionLanguages[target];

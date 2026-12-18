@@ -1,11 +1,13 @@
 import type { Settings, Word } from "./schema";
+import { suggestionKey } from "./dictionary-suggestions";
+import { sessionLanguage } from "./voice-config";
 import { normalize } from "./vocabulary";
 
 export const maxImportBytes = 5_000_000;
 const maxRows = 10_000;
 type SourceRow = {line:number; cells:unknown[]; sheet?:string; error?:string; json?:boolean};
 type Fields = Pick<Word,"term"|"translation"|"example">;
-export type ImportRow = SourceRow & Fields & {status:"new"|"duplicate"|"error"};
+export type ImportRow = SourceRow & Fields & {translations:string[];examples:string[];status:"new"|"duplicate"|"error"};
 
 const cleanText = (input:string) => input.replace(/^\uFEFF/,"").replace(/\r\n?/g,"\n");
 const wordHeader = /^(word|term|слово|выражение)$/iu;
@@ -59,7 +61,7 @@ export function readTextImport(input:string,format:"txt"|"csv"|"json"="txt"):Sou
       if (!value || typeof value!=="object" || Array.isArray(value)) return {line:index+1,cells:[],error:"Ожидается объект со свойством word."};
       const row=value as Record<string,unknown>;
       if (typeof row.word!=="string" || !row.word.trim()) return {line:index+1,cells:[],error:"Свойство word должно содержать слово или выражение."};
-      return {line:index+1,cells:[row.word,row.translation,row.example],json:true};
+      return {line:index+1,cells:[row.word,row.translations ?? row.translation,row.examples ?? row.example],json:true};
     });
   }
   const firstLine=text.split("\n").find(line=>line.trim()) ?? "";
@@ -69,14 +71,16 @@ export function readTextImport(input:string,format:"txt"|"csv"|"json"="txt"):Sou
   const lines=text.split("\n",maxRows+1);
   if (lines.length>maxRows) throw new Error("Список содержит больше 10 000 строк.");
   return lines.map((line,index)=>{
-    const separator=/\s*[—–]\s*|\s+-\s+/.exec(line);
-    return {line:index+1,cells:separator
-      ? [line.slice(0,separator.index),line.slice(separator.index+separator[0].length)]
-      : [line]};
+    const separator=/;|\s*[—–]\s*|\s+-\s+/.exec(line);
+    if (!separator) return {line:index+1,cells:[line]};
+    const term=line.slice(0,separator.index);
+    const rest=line.slice(separator.index+separator[0].length);
+    const exampleStart=rest.indexOf(";");
+    return {line:index+1,cells:exampleStart<0 ? [term,rest] : [term,rest.slice(0,exampleStart),rest.slice(exampleStart+1)]};
   });
 }
 
-export async function readVocabularyFile(file:Pick<File,"name"|"size"|"text"|"arrayBuffer">):Promise<SourceRow[]> {
+export async function readVocabularyFile(file:Pick<File,"name"|"size"|"text"|"arrayBuffer">,columns=3):Promise<SourceRow[]> {
   if (file.size>maxImportBytes) throw new Error("Файл превышает 5 МБ.");
   const ext=file.name.toLowerCase().split(".").at(-1);
   if (ext==="txt" || ext==="csv" || ext==="json") return readTextImport(await file.text(),ext);
@@ -102,7 +106,7 @@ export async function readVocabularyFile(file:Pick<File,"name"|"size"|"text"|"ar
     }
 
     for (let row=range.s.r;row<=range.e.r;row++) {
-      const cells=[0,1,2].map(offset=>{
+      const cells=Array.from({length:columns},(_,offset)=>{
         const cell=sheet[utils.encode_cell({r:row,c:offset})];
         return cell?.t==="e" ? {} : cell?.w ?? cell?.v;
       });
@@ -110,6 +114,25 @@ export async function readVocabularyFile(file:Pick<File,"name"|"size"|"text"|"ar
     }
   }
   return rows;
+}
+
+function splitExamples(text:string,language:Settings["target"]):string[] {
+  // Protect periods that cannot reliably be treated as sentence boundaries by ICU alone.
+  const protectedText=text.replace(/\b(?:Mr|Mrs|Ms|Dr|Prof|St|Sr|Jr|vs|e\.g|i\.e|etc)\.|\b(?:[A-Z]\.){1,}(?=\s+[A-Z])|(?<=\d)\.(?=\d)/giu,
+    match=>match.replaceAll(".","\uE000"));
+  const segmenter=new Intl.Segmenter(sessionLanguage(language),{granularity:"sentence"});
+  return [...segmenter.segment(protectedText)].map(({segment})=>segment.replaceAll("\uE000","."));
+}
+
+function uniqueItems(items:string[]):string[] {
+  const seen=new Set<string>();
+  return items.flatMap(item=>{
+    const text=item.trim();
+    const key=suggestionKey(text);
+    if (!key || seen.has(key)) return [];
+    seen.add(key);
+    return [text];
+  });
 }
 
 export function previewImport(source:SourceRow[],existing:Word[],language:Settings["target"]):ImportRow[] {
@@ -128,11 +151,13 @@ export function previewImport(source:SourceRow[],existing:Word[],language:Settin
     started.add(row.sheet);
     if (first && !row.json && !row.error && wordHeader.test(term) && translationHeader.test(translation)) continue;
 
-    const fields={term,translation,example};
+    const translations=uniqueItems(Array.isArray(rawTranslation) ? rawTranslation.filter(item=>typeof item==="string") : translation.split(","));
+    const examples=uniqueItems(Array.isArray(rawExample) ? rawExample.filter(item=>typeof item==="string") : splitExamples(example,language));
+    const fields={term,translation,example,translations,examples};
     let error=row.error;
     if (!error && !term) error="Укажите слово или выражение.";
-    if (!error && [rawTranslation,rawExample].some(cell=>cell!=null && typeof cell!=="string")) error="Перевод и пример должны быть текстом.";
-    if (!error && (term.length>120 || translation.length>240 || example.length>600)) error="Максимум 120 символов для слова, 240 для перевода и 600 для примера.";
+    if (!error && [rawTranslation,rawExample].some(cell=>cell!=null && typeof cell!=="string" && !(row.json && Array.isArray(cell) && cell.every(item=>typeof item==="string")))) error="Перевод и пример должны быть текстом.";
+    if (!error && (term.length>120 || translations.some(item=>item.length>240) || examples.some(item=>item.length>600))) error="Максимум 120 символов для слова, 240 для перевода и 600 для примера.";
     if (error) {rows.push({...row,...fields,error,status:"error"});continue;}
     const key=normalize(term);
     const status=keySet.has(key) ? "duplicate" : "new";
@@ -142,8 +167,11 @@ export function previewImport(source:SourceRow[],existing:Word[],language:Settin
   return rows;
 }
 
-export function importWords(rows:ImportRow[],language:Settings["target"]):Word[] {
-  return rows.filter(row=>row.status==="new").map(({term,translation,example})=>({
-    id:crypto.randomUUID(),term,translation,example,language,
+export function importWords(rows:ImportRow[],language:Settings["target"],native:Settings["native"]="Русский"):Word[] {
+  const translationLanguage=sessionLanguage(native) as NonNullable<Word["translationDetails"]>["language"];
+  return rows.filter(row=>row.status==="new").map(({term,translations,examples})=>({
+    id:crypto.randomUUID(),term,translation:translations[0] ?? "",example:examples[0] ?? "",language,
+    ...(translations.length ? {translationDetails:{language:translationLanguage,variants:translations.map(text=>({text,kind:"translation"}))}} : {}),
+    ...(examples.length ? {examples:examples.map(text=>({text,translation:""}))} : {}),
   }));
 }

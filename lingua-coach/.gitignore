@@ -5,3 +5,7 @@ node_modules/
 *.tsbuildinfo
 .vercel/
 dist/
+
+# Published HDE records are read from the private GitHub repository.
+/public/hde/1.0/data/characters/*
+!/public/hde/1.0/data/characters/4F11.json

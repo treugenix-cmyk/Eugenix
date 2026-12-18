@@ -10,16 +10,36 @@ for (const file of await readdir(staticRoot, { recursive:true, withFileTypes:tru
   const path = join(file.parentPath, file.name);
   assets["/_next/static/" + path.slice(staticRoot.length + 1)] = [types[extname(file.name)], (await readFile(path)).toString("base64")];
 }
+const buildId=(await readFile(".next/BUILD_ID","utf8")).trim();
+const offline=(await readFile("public/offline.js","utf8")).replace("lingua-coach-shell-v1", "lingua-coach-shell-"+buildId);
+assets["/offline.js"] = [types[".js"],Buffer.from(offline).toString("base64")];
 assets["/voice-capture.js"] = [types[".js"], (await readFile("public/voice-capture.js")).toString("base64")];
+for (const name of await readdir("public/hanzi")) {
+  assets["/hanzi/"+encodeURIComponent(name)] = [
+    name.endsWith(".json") ? "application/json" : "text/plain; charset=utf-8",
+    (await readFile(join("public/hanzi",name))).toString("base64"),
+  ];
+}
+const hde="public/hde/1.0";
+for (const name of ["bundle.js","data/manifest.json","data/index.json","data/catalog.json"]) {
+  assets["/hde/1.0/"+name]=[name.endsWith(".js") ? types[".js"] : "application/json",
+    (await readFile(join(hde,name))).toString("base64")];
+}
 await mkdir("dist/server", {recursive:true});
 await build({
   stdin:{resolveDir:process.cwd(),contents:`
     import { handleTutor, tutorStatus } from "./lib/tutor-server.ts";
     import { handleVoice } from "./lib/voice-server.ts";
+    import { handleSync } from "./lib/sync-server.ts";
+    import { handleHdeRecords, hdeRecordPrefix } from "./lib/hde-hosting.ts";
     const assets = ${JSON.stringify(assets)};
     export default {
       async fetch(request, env) {
         const path = new URL(request.url).pathname;
+        if (path.startsWith(hdeRecordPrefix)) {
+          return handleHdeRecords(request,path,env);
+        }
+        if (path === "/api/sync") return handleSync(request, env.DB);
         if (path === "/api/tutor") {
           if (request.method === "GET") return tutorStatus(env.OPENAI_API_KEY);
           if (request.method === "POST") return handleTutor(request, env);

@@ -46,6 +46,26 @@ describe("голос",()=>{
     expect(await (await handleVoice(jsonRequest({action:"translate",text:"Goedemorgen!",language:"de"}),"test")).json()).toEqual({language:"de",text:"Guten Morgen!"});
   });
 
+  it("генерирует китайское предложение и русский перевод с учётом пользовательского значения",async()=>{
+    const request={action:"hanzi-example",word:"休息",meaning:"отдыхать, передышка",previous:["我们去休息。"]};
+    const pair={text:"我想休息一下。",translation:"Я хочу немного отдохнуть."};
+    const provider=vi.fn(async (_url:string,options?:RequestInit)=>{
+      const payload=JSON.parse(String(options?.body));
+      expect(JSON.parse(payload.messages[1].content)).toEqual(request);
+      return cloudResult(pair);
+    });
+    vi.stubGlobal("fetch",provider);
+    const response=await handleVoice(jsonRequest(request),"test");
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual(pair);
+  });
+
+  it.each(["我们去休息。","我们去散步。"])("отклоняет повтор или предложение без нужного слова",async(text)=>{
+    vi.stubGlobal("fetch",vi.fn().mockResolvedValue(cloudResult({text,translation:"Перевод."})));
+    const response=await handleVoice(jsonRequest({action:"hanzi-example",word:"休息",meaning:"отдыхать",previous:["我们去休息。"]}),"test");
+    expect(response.status).toBe(502);
+  });
+
   it.each(["onyx","alloy","coral","echo","shimmer"])("озвучивает текст голосом %s без раскрытия ключа",async(voice)=>{
     vi.stubGlobal("fetch",vi.fn(async (url:string,options?:RequestInit)=>{
       expect(url).toContain("/audio/speech");

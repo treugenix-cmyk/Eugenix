@@ -3,7 +3,7 @@ import { GET, POST } from "../app/api/tutor/route";
 import { demoEvaluate, demoQuestion, matchWord } from "../lib/demo";
 import { submitAnswer } from "../lib/ai-service";
 import { defaults, topics } from "../lib/schema";
-import { advanceTask, finish, initialStore, makeRequest, nextWords, prepareSession, recordAnswer, skipTask, type Store } from "../lib/session";
+import { advanceTask, finish, initialStore, makeRequest, nextWords, planConversationTurn, prepareSession, recordAnswer, skipTask, type Store } from "../lib/session";
 import { StorageService } from "../lib/storage";
 import { importWords, previewImport, readTextImport } from "../lib/vocabulary-import";
 import { chooseWords, emptyStats, seedWords } from "../lib/vocabulary";
@@ -18,6 +18,35 @@ function respond(store:Store,answer:string) {
   return recordAnswer(store,answer,feedback(store,answer));
 }
 afterEach(()=>{vi.unstubAllGlobals();vi.unstubAllEnvs();});
+
+describe("непрерывный разговор",()=>{
+  const turn=(store:Store,answer:string)=>planConversationTurn(store,answer,feedback(store,answer).wordAnalysis);
+  it("сохраняет накопленный прогресс и заменяет набор на той же теме",()=>{
+    const initial=initialStore();
+    const empty=turn(initial,"I like learning English.");
+    expect(empty.session?.targets.map(item=>item.status)).toEqual(["missing","missing","missing"]);
+    const one=turn(empty,"English was a real challenge.");
+    expect(one.session?.targets.map(item=>item.status)).toEqual(["correct","missing","missing"]);
+    const two=turn(one,first);
+    expect(two.session?.targets.map(item=>item.status)).toEqual(["correct","correct","missing"]);
+    const next=turn(two,"Eventually I have visited my friend yesterday.");
+    expect(next.session).toMatchObject({id:initial.session!.id,topic:initial.session!.topic,phase:"answer",completed:1});
+    expect(next.session?.targets.every(item=>item.status==="pending")).toBe(true);
+    expect(next.session?.targets.some(item=>initial.session!.targets.some(old=>old.word.id===item.word.id))).toBe(false);
+    expect(next.session?.messages.at(-1)).toEqual({role:"learner",text:"Eventually I have visited my friend yesterday."});
+    expect(next.errors).toEqual({});
+    const again=turn(next,`I used ${next.session!.targets.map(item=>item.word.term).join(" and ")} in my daily life.`);
+    expect(again.session?.completed).toBe(2);
+  });
+  it("не блокирует диалог при маленьком или пустом словаре",()=>{
+    const initial=initialStore();
+    for (const vocabulary of [initial.vocabulary.slice(0,1),[]]) {
+      const store=turn({...initial,vocabulary},first+" Eventually I felt better.");
+      expect(store.session).toMatchObject({phase:"answer",completed:1});
+      expect(store.session?.targets).toHaveLength(vocabulary.length);
+    }
+  });
+});
 
 describe("словарь и проверка слов",()=>{
   const parseImport=(text:string,existing:Store["vocabulary"],language:Store["settings"]["target"],csv=false)=>

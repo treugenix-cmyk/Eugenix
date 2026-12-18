@@ -1,4 +1,4 @@
-import { topics, type Evaluation, type Question, type TutorRequest } from "./schema";
+import { topicLabel, topics, type Evaluation, type Question, type TutorRequest } from "./schema";
 import { normalize } from "./vocabulary";
 
 const verbForms: Record<string,string> = {
@@ -47,10 +47,47 @@ const prompts = [
   "What change would make life better in your community, and how could people make it happen?",
 ];
 
+const chinesePrompts=[
+  "请分享一次对你有影响的经历。","你最想去哪里旅行？为什么？","你理想的工作是什么？","科技怎样改变你的生活？",
+  "你觉得什么样的学习方法最有效？","压力大的时候，你会怎么做？","你认为什么对友谊最重要？","如果你创业，你会做什么？",
+  "你最喜欢哪一种文化传统？","你早上通常做什么？","五年后你希望过怎样的生活？","你认为哪项科学发现最重要？",
+  "请说说你做过的一个困难的决定。","你希望自己的社区有哪些改变？",
+];
+const generalPrompts={
+  Русский:"Что вы думаете об этой теме и почему?", Español:"¿Qué opinas sobre este tema y por qué?",
+  Français:"Que pensez-vous de ce sujet et pourquoi ?", Deutsch:"Was denken Sie über dieses Thema und warum?",
+  Italiano:"Che cosa pensi di questo argomento e perché?", Português:"O que você pensa sobre este assunto e por quê?",
+  日本語:"この話題についてどう思いますか。理由も教えてください。", 한국어:"이 주제에 대해 어떻게 생각하나요? 이유도 말해 주세요.",
+  العربية:"ما رأيك في هذا الموضوع، ولماذا؟",
+};
+
+export function conversationalLanguage(text:string,target:TutorRequest["settings"]["target"]) {
+  const letters=text.match(/\p{L}/gu) ?? [];
+  if (!letters.length || (target!=="Русский" && /\p{Script=Cyrillic}/u.test(text))) return false;
+  const scripts={English:/\p{Script=Latin}/u,Русский:/\p{Script=Cyrillic}/u,中文:/\p{Script=Han}/u,
+    日本語:/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u,한국어:/\p{Script=Hangul}/u,العربية:/\p{Script=Arabic}/u};
+  const pattern=scripts[target as keyof typeof scripts] ?? scripts.English;
+  return letters.filter(letter=>pattern.test(letter)).length/letters.length>=0.7;
+}
+
 export function demoQuestion(request: TutorRequest): Question {
   const terms = request.words.map(word => word.term).join("|");
+  const followup=request.turn>0 && request.history.length>0;
   const prior = request.history.some(message => message.role === "learner");
-  let question = prompts[topics.indexOf(request.topic)];
+  const index=topics.findIndex(topic=>topic===request.topic || topicLabel(topic,request.settings.target)===request.topic);
+  const target=request.settings.target;
+  let question = prompts[index] ?? `What interests you most about “${request.topic}”?`;
+  if (target!=="English") {
+    question=target==="中文" ? (chinesePrompts[index] ?? "你对这个话题最感兴趣的是什么？") : generalPrompts[target];
+    return {question,topic:request.topic,examples:[]};
+  }
+  if (request.resume || (followup && !prior)) {
+    const prompts=["What personal example best illustrates your view on this topic?",
+      "How has your perspective on this topic changed over time?",
+      "What would you tell someone who is new to this topic?"];
+    question=prompts.find(prompt=>!request.history.slice(-4).some(message=>message.text===prompt)) ?? prompts[0];
+    if (request.resume) return {question,topic:request.topic,examples:[]};
+  }
   if (terms === "confidence|improve|opportunity" && prior) question = "How has speaking English created new opportunities for you?";
   else if (prior) question = request.turn % 2
     ? "Thinking about what you just shared, what would you do differently in a similar situation?"
@@ -74,22 +111,38 @@ const generalFollowUps = [
   "What would you tell a friend who was going through the same thing?",
 ];
 
-export function demoEvaluate(request: TutorRequest): Evaluation {
+export function demoWordAnalysis(request: TutorRequest): Evaluation["wordAnalysis"] {
   const answer = request.answer ?? "";
   const english = request.settings.target === "English";
   const tokens = answer.match(/[\p{L}\p{M}]+/gu) ?? [];
+  const unspaced=request.settings.target==="中文" || request.settings.target==="日本語";
+  const match=(term:string,text:string)=>unspaced
+    ? text.normalize("NFKC").match(new RegExp(escape(term.normalize("NFKC")),"u"))?.[0] ?? null
+    : matchWord(term,text,english);
   const onlyTerms = request.words.reduce((value, word) => {
-    const match = matchWord(word.term, value, english);
-    return match ? value.replace(match, " ") : value;
+    const found = match(word.term,value);
+    return found ? value.replace(found, " ") : value;
   }, answer).match(/[\p{L}\p{M}]+/gu)?.length ?? 0;
-  const list = tokens.length < 3 || onlyTerms === 0;
-  const wordAnalysis = request.words.map(word => {
-    const matchedForm = matchWord(word.term, answer, english);
+  const list = (!unspaced && tokens.length < 3) || onlyTerms === 0;
+  return request.words.map(word => {
+    const matchedForm = match(word.term,answer);
     const wrong = english && ((word.term === "eventually" && /\beventually\s+(?:ago|years old)\b/i.test(answer))
       || (word.term === "overcome" && /\bovercom(?:e|es|ing)|\bovercame/i.test(answer) && /\boverc(?:ome|ame|omes|oming)\s+(?:to|at|in)\s+(?:a |the |my )?(?:home|school|office|party)\b/i.test(answer)));
     return {word:word.term, used:!!matchedForm, correct:!!matchedForm && !list && !wrong,matchedForm,
       explanation:!matchedForm ? "Слово не использовано." : list ? "Употребите слово в контексте ответа." : wrong ? "Проверьте значение слова в этом контексте." : null};
   });
+}
+
+export function demoContinuation(request:TutorRequest):string {
+  if (request.settings.target!=="English") return demoQuestion(request).question;
+  const hint=followUps[normalize(request.words[0]?.term ?? "")];
+  return hint && !request.history.at(-2)?.text.includes(hint) ? hint : demoQuestion(request).question;
+}
+
+export function demoEvaluate(request: TutorRequest): Evaluation {
+  const answer=request.answer ?? "";
+  const english=request.settings.target==="English";
+  const wordAnalysis=demoWordAnalysis(request);
   let correctedAnswer = answer;
   const mistakes: Evaluation["mistakes"] = [];
   const rules = [
@@ -113,10 +166,10 @@ export function demoEvaluate(request: TutorRequest): Evaluation {
       : "What eventually happened, and how did it affect you?")
     : hint && !request.history.at(-1)?.text.includes(hint) ? hint : fallback;
   return {
-    reply:missing.length ? "" : "Thanks for sharing your experience.",
+    reply:missing.length ? "" : english ? "Thanks for sharing your experience." : "",
     wordAnalysis, allWordsUsed:missing.length === 0, correctedAnswer,
     nativeSpeakerVersion:/^Yesterday I have visited my friend and we discussed about our plans\.?$/i.test(answer)
       ? "I went to see a friend yesterday, and we talked about our plans." : correctedAnswer,
-    mistakes, naturalnessScore:0, nextQuestion, examples:[],
+    mistakes, naturalnessScore:0, nextQuestion:english ? nextQuestion : demoQuestion(request).question, examples:[],
   };
 }

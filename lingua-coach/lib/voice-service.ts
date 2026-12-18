@@ -1,13 +1,16 @@
+import {hdeMnemonicComponents,hdeWord} from "./hde";
+import { speechPhrases } from "./tutor-stream";
+import { suggestionResponse, type SuggestionRequest } from "./dictionary-suggestions";
 import type { Voice } from "./voice-config";
-import { dictionaryTranslationSchema, englishEntrySuggestionSchema } from "./schema";
+import { dictionaryTranslationSchema, englishEntrySuggestionSchema, englishLexicalSuggestionSchema, type Settings } from "./schema";
 
 export type RecordingState = "idle" | "starting" | "recording" | "paused" | "processing";
 export type PlaybackState = "idle" | "loading" | "playing" | "paused";
 export type VoiceState = {
-  recording:RecordingState; playback:PlaybackState; playingId:string|null; lastPlayedId:string|null;
+  tutorSpeechId:string|null; canRetry:boolean; recording:RecordingState; playback:PlaybackState; playingId:string|null; lastPlayedId:string|null;
   level:number; word:{start:number;length:number}|null; error:string;
 };
-const initialState:VoiceState = {recording:"idle",playback:"idle",playingId:null,lastPlayedId:null,level:0,word:null,error:""};
+const initialState:VoiceState = {tutorSpeechId:null,canRetry:false,recording:"idle",playback:"idle",playingId:null,lastPlayedId:null,level:0,word:null,error:""};
 const sampleRate = 16_000;
 const maximumSamples = sampleRate * 45;
 
@@ -79,7 +82,10 @@ export class VoiceService {
   private state:VoiceState=initialState;
   private listeners=new Set<()=>void>();
   private capture?:Capture;
+  private failedRecording?:{audio:Blob;language:string};
+  private retryJob?:AbortController;
   private playbackContext?:AudioContext;
+  private tutorQueue?:{id:string;language:string;pending:string[];rest:string;playing:boolean;final:boolean};
   private playbackJob?:AbortController;
   private audio?:AudioPlayback;
   private lastAudio?:{key:string;buffer:AudioBuffer};
@@ -114,11 +120,66 @@ export class VoiceService {
     return (await (await sendJson({action:"translate",text,language},signal)).json()) as {text:string;language:string};
   }
 
+  async hanziExample(word:string,meaning:string,previous:string[],signal:AbortSignal):Promise<{text:string;translation:string}> {
+    const response=await sendJson({action:"hanzi-example",word,meaning,previous:previous.slice(-12)},signal);
+    const {text,translation}=await response.json();
+    if (typeof text!=="string" || !text.includes(word) || typeof translation!=="string" || !translation.trim()) {
+      throw new Error("Не удалось получить новое предложение.");
+    }
+    return {text:text.trim(),translation:translation.trim()};
+  }
+
+  async hanziMnemonic(char:string,native:Settings["native"],previous:string[],signal:AbortSignal,metadata:{pinyin:string;meaning:string;components:{char:string;meaning:string}[]}):Promise<string> {
+    const hde=await hdeMnemonicComponents(char);
+    signal.throwIfAborted();
+    const response=await sendJson({action:"hanzi-mnemonic",char,native,...metadata,components:hde.length ? hde : metadata.components,previous:previous.map(text=>text.slice(0,280)).slice(-30)},signal);
+    const {text}=await response.json();
+    if (typeof text!=="string" || !text.trim()) throw new Error("Не удалось получить ассоциацию.");
+    return text.trim();
+  }
+
+  async hanziMnemonicOptions(char:string,meaning:string,pinyin:string,previous:string[],signal:AbortSignal) {
+    const components=await hdeMnemonicComponents(char);
+    signal.throwIfAborted();
+    const response=await sendJson({action:"hanzi-mnemonic",char,native:"Русский",meaning:meaning.slice(0,400) || "Китайское слово",
+      pinyin,components,previous:previous.map(text=>text.slice(0,280)).slice(-30),multiple:true},signal);
+    return suggestionResponse.parse(await response.json()).items;
+  }
+
+  async suggestDictionary(input:SuggestionRequest,signal:AbortSignal) {
+    if (input.source==="中文" && input.native==="Русский" && input.kind==="translation") {
+      const entry=await hdeWord(input.term).catch(()=>undefined);
+      signal.throwIfAborted();
+      if (entry?.translations.length) {
+        const existing=new Set(input.translations.map(text=>text.trim().toLowerCase()));
+        return {items:entry.translations.map(text=>text.slice(0,240)).filter(text=>!existing.has(text.toLowerCase())),phraseDetails:undefined};
+      }
+    }
+    const response=await sendJson(input,signal);
+    return suggestionResponse.parse(await response.json());
+  }
+
+  async hanziWordDetails(term:string,pinyin:string,meaning:string,signal:AbortSignal) {
+    const entry=await hdeWord(term).catch(()=>undefined);
+    signal.throwIfAborted();
+    pinyin ||= entry?.pinyin ?? "";
+    meaning ||= entry?.translations.join("; ").slice(0,300) ?? "";
+    if (pinyin && meaning) return {pinyin,meaning};
+    const response=await sendJson({action:"hanzi-word-details",term,pinyin,meaning},signal);
+    const data=await response.json();
+    return {pinyin:pinyin || (typeof data.pinyin==="string" ? data.pinyin : ""),meaning:meaning || (typeof data.meaning==="string" ? data.meaning : "")};
+  }
+
   async translateWord(text:string,source:"English"|"Русский",signal?:AbortSignal) {
     const response=await sendJson({action:"dictionary-translate",text,source},signal);
     const translation=dictionaryTranslationSchema.safeParse(await response.json());
     if (!translation.success) throw new Error("Не удалось прочитать варианты перевода.");
     return translation.data;
+  }
+
+  async suggestEnglishLexical(input:{term:string;meaning:string;dialect:"en-GB"|"en-US"},signal:AbortSignal) {
+    const response=await sendJson({action:"dictionary-lexical",...input},signal);
+    return englishLexicalSuggestionSchema.parse(await response.json());
   }
 
   async suggestEnglishEntry(text:string,signal?:AbortSignal) {
@@ -129,12 +190,13 @@ export class VoiceService {
   }
 
   async startRecording(language:string,onText:Capture["onText"],{preview=true}:{preview?:boolean}={}) {
-    if (this.capture) return;
+    if (this.capture || this.retryJob) return;
+    this.failedRecording=undefined;
     if (!navigator.mediaDevices?.getUserMedia || typeof AudioContext==="undefined" || typeof AudioWorkletNode==="undefined") {
       this.update({error:"Запись недоступна в этом браузере. Откройте приложение по HTTPS в современном браузере."});return;
     }
     this.stopSpeech();
-    this.update({recording:"starting",error:""});
+    this.update({recording:"starting",error:"",canRetry:false});
     let context:AudioContext;
     try { context=new AudioContext({sampleRate}); }
     catch {
@@ -227,37 +289,70 @@ export class VoiceService {
     this.releaseMicrophone(capture);
     if (this.capture!==capture) return;
     try {
-      const text=capture.heard ? await this.transcribeAudio(pcmToWave(capture.frames,capture.samples),capture.language,capture.controller.signal) : "";
-      if (this.capture!==capture) return;
-      if (text) capture.onText(text,true);
-      else if (capture.latestText) capture.onText(capture.latestText,true);
-      else this.update({error:"Речь не распознана. Попробуйте записать ответ ещё раз."});
-    } catch (error) {
-      if (this.capture!==capture) return;
-      if (capture.latestText) capture.onText(capture.latestText,true);
-      this.update({error:error instanceof Error ? error.message : "Не удалось распознать речь."});
+      if (capture.heard) {
+        const audio=pcmToWave(capture.frames,capture.samples);
+        await this.finishTranscription(audio,capture.language,capture.controller.signal,capture.onText);
+      } else {
+        this.update({error:"Речь не распознана. Попробуйте записать ответ ещё раз."});
+      }
     } finally {
       if (this.capture===capture) {this.capture=undefined;this.update({recording:"idle"});}
     }
   }
 
+  private async finishTranscription(audio:Blob,language:string,signal:AbortSignal,onText:Capture["onText"]) {
+    let text:string;
+    try {
+      text=await this.transcribeAudio(audio,language,signal);
+    } catch (error) {
+      if (signal.aborted) return;
+      this.failedRecording={audio,language};
+      this.update({canRetry:true,error:error instanceof Error ? error.message : "Не удалось распознать речь."});
+      return;
+    }
+    if (signal.aborted) return;
+    if (text) onText(text,true);
+    else this.update({error:"Речь не распознана. Попробуйте записать ответ ещё раз."});
+  }
+
+  async retryTranscription(onText:Capture["onText"]) {
+    const failed=this.failedRecording;
+    if (!failed || this.state.recording!=="idle") return;
+    this.failedRecording=undefined;
+    const job=new AbortController();
+    this.retryJob=job;
+    this.update({recording:"processing",canRetry:false,error:""});
+    try {
+      await this.finishTranscription(failed.audio,failed.language,job.signal,onText);
+    } finally {
+      if (this.retryJob===job) {this.retryJob=undefined;this.update({recording:"idle"});}
+    }
+  }
+
   private releaseMicrophone(capture:Capture) {
     clearInterval(capture.timer);
-    capture.source?.disconnect();
-    capture.node?.disconnect();capture.node?.port.close();
+    capture.source?.disconnect();capture.source=undefined;
+    capture.node?.disconnect();capture.node?.port.close();capture.node=undefined;
     capture.stream?.getTracks().forEach(track=>track.stop());
     if (capture.context.state!=="closed") void capture.context.close().catch(()=>{});
   }
 
   cancelRecording() {
     const capture=this.capture;
-    if (!capture) return;
+    if (!capture && !this.retryJob && !this.failedRecording) return;
+    this.retryJob?.abort();
+    this.retryJob=undefined;
+    this.failedRecording=undefined;
     this.capture=undefined;
+    if (!capture) {
+      this.update({recording:"idle",level:0,canRetry:false});
+      return;
+    }
     capture.controller.abort();
     capture.preview?.abort();
     capture.flush?.();
     this.releaseMicrophone(capture);
-    this.update({recording:"idle",level:0});
+    this.update({recording:"idle",level:0,canRetry:false});
   }
 
   setVoice(voice:Voice) {this.voice=voice;}
@@ -273,9 +368,62 @@ export class VoiceService {
     this.speed=next;
   }
 
-  async speakText(id:string,text:string,language="auto") {
-    if (!text.trim() || this.capture) return;
+  unlockAudio() {
+    if (this.voice==="device" || typeof AudioContext==="undefined") return;
+    try {
+      const context=this.playbackContext??=new AudioContext();
+      void context.resume().catch(()=>{});
+    } catch { /* Manual playback can still report an audio error. */ }
+  }
+
+  stopTutorSpeech(id:string) {
+    if (this.tutorQueue?.id===id) this.stopSpeech();
+  }
+
+  beginTutorSpeech(id:string,language:string) {
     this.stopSpeech();
+    this.tutorQueue={id,language,pending:[],rest:"",playing:false,final:false};
+    this.update({tutorSpeechId:id});
+  }
+
+  appendTutorSpeech(id:string,delta:string,final=false) {
+    const queue=this.tutorQueue;
+    if (!queue || queue.id!==id) return;
+    const {phrases,rest}=speechPhrases(queue.rest+delta,queue.language,final);
+    queue.rest=rest;
+    queue.pending.push(...phrases);
+    queue.final=final;
+    this.playTutorPhrase();
+  }
+
+  private playTutorPhrase() {
+    const queue=this.tutorQueue;
+    if (!queue || queue.playing) return;
+    const text=queue.pending.shift();
+    if (!text) {
+      if (queue.final) this.stopSpeech();
+      return;
+    }
+    queue.playing=true;
+    void this.playText(queue.id,text,queue.language);
+  }
+
+  private finishSpeech() {
+    const queue=this.tutorQueue;
+    this.stopCurrentSpeech();
+    if (queue && this.tutorQueue===queue) {
+      queue.playing=false;
+      this.playTutorPhrase();
+    }
+  }
+
+  speakText(id:string,text:string,language="auto") {
+    this.stopSpeech();
+    return this.playText(id,text,language);
+  }
+
+  private async playText(id:string,text:string,language:string) {
+    if (!text.trim() || this.capture) return;
     const job=new AbortController();
     this.playbackJob=job;
     this.last={id,text,language};
@@ -320,11 +468,11 @@ export class VoiceService {
     if (voice) utterance.voice=voice;
     this.utterance=utterance;
     utterance.onboundary=event=>{
-      if (this.utterance!==utterance || event.name!=="word") return;
+      if (this.utterance!==utterance || this.tutorQueue || event.name!=="word") return;
       const length=event.charLength || text.slice(event.charIndex).match(/^\S+/u)?.[0].length || 1;
       this.update({word:{start:event.charIndex,length}});
     };
-    utterance.onend=()=>{if (this.utterance===utterance) this.stopSpeech();};
+    utterance.onend=()=>{if (this.utterance===utterance) this.finishSpeech();};
     utterance.onerror=()=>{
       if (this.utterance!==utterance) return;
       this.stopSpeech();this.update({error:"Голос устройства недоступен для этого текста. Выберите голос OpenAI."});
@@ -342,7 +490,7 @@ export class VoiceService {
     node.buffer=audio.buffer;node.playbackRate.value=this.speed;
     node.connect(context.destination);
     audio.node=node;audio.started=context.currentTime;
-    node.onended=()=>{if (this.audio?.node===node) this.stopSpeech();};
+    node.onended=()=>{if (this.audio?.node===node) this.finishSpeech();};
     node.start(0,audio.offset);
     this.update({playback:"playing"});
   }
@@ -365,6 +513,12 @@ export class VoiceService {
   }
 
   stopSpeech() {
+    this.tutorQueue=undefined;
+    if (this.state.tutorSpeechId) this.update({tutorSpeechId:null});
+    this.stopCurrentSpeech();
+  }
+
+  private stopCurrentSpeech() {
     this.playbackJob?.abort();this.playbackJob=undefined;
     const node=this.audio?.node;
     this.audio=undefined;
