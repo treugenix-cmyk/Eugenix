@@ -1,4 +1,5 @@
 "use client";
+import {AutoWord} from "./Practice";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { BookOpen, FileUp, Plus, Search } from "lucide-react";
@@ -55,7 +56,7 @@ export function VocabularyManager({words,settings,onChange,onOpenImport,onUpdate
     {notice && <p className="notice" role="status">{notice}</p>}
     {deleting && <div className="notice danger" role="alert"><span>Удалить «{deleting.term}»?</span><button className="button" onClick={()=>{onChange(words.filter(word=>word.id!==deleting.id));setDeleting(null);setDraft(null);}}>Удалить</button><button className="text-button" onClick={()=>setDeleting(null)}>Отмена</button></div>}
     {visible.length ? <div className="dictionary-grid">
-      {visible.map(word=><DictionaryCard key={word.id} word={word} settings={settings}
+      {visible[0]&&<AutoWord mode="en" text={visible[0].term} lang="en"/>}{visible.map(word=><DictionaryCard key={word.id} word={word} settings={settings}
         lexical={lexical?.(word)} membership={membership?.(word)} deleteLabel={onExclude ? "Убрать слово из набора" : undefined} onDelete={()=>onExclude ? onExclude(word.id) : setDeleting(word)} onUpdate={update=>onUpdate(word.id,update)}/>)}
     </div> : <p className="empty-note">Слова не найдены.</p>}
   </section>;

@@ -1,4 +1,5 @@
 "use client";
+import {PracticeSettings,Flash,FlashIcon,type Start} from "./Practice";
 
 import { BookHeading } from "./ExerciseIcons";
 import { Pause, Square } from "lucide-react";
@@ -49,6 +50,7 @@ const sections = [
   {id:"conversation",name:"Диалог",icon:MessageCircle,description:"Практикуйтесь в живом диалоге и переводите знакомые слова в активный словарь."},
   {id:"vocabulary",name:"Словарь",icon:BookOpen,description:"Соберите слова и выражения, которые хотите использовать в разговоре."},
   {id:"hanzi",name:"Иероглифы",icon:HanziIcon,description:""},
+  {id:"flash",name:"Карточки",icon:FlashIcon,description:""},
   {id:"sets",name:"Наборы",icon:Layers,description:""},
   {id:"history",name:"История",icon:History,description:""},
   {id:"import",name:"Импорт",icon:FileUp,description:"Загрузите файл со словами или вставьте список."},
@@ -285,7 +287,17 @@ function TrainerContent() {
     commit(value=>finish({...value,interruptedReply:undefined}),true);
   }
 
+  const [startFlash,setFlash]=useState<Start>({lang:"en"});
+  useEffect(()=>{
+    function open(event:Event){
+      navigate("flash");
+      setFlash({...((event as CustomEvent<Start>).detail),set:section==="sets"?currentSet?.id:undefined});
+    }
+    window.addEventListener("lingua-flash",open);
+    return ()=>window.removeEventListener("lingua-flash",open);
+  });
   function navigate(next:Section) {
+    if(next==="flash"){service.unlockAudio();setFlash({lang:dictionaryLanguage})}
     if (mobileMore.current) mobileMore.current.open=false;
     if (desktopMore.current) desktopMore.current.open=false;
     if (currentView.current==="conversation" && next!=="conversation") {
@@ -525,7 +537,7 @@ function TrainerContent() {
       </details>
     </nav>
     <main className={`workspace ${section==="conversation"?"conversation-page":""}`}>
-      {section!=="conversation" && section!=="history" && section!=="vocabulary" && section!=="import" && section!=="hanzi" && section!=="sets" && <header className="page-header">
+      {section!=="conversation" && section!=="history" && section!=="vocabulary" && section!=="import" && section!=="hanzi" && section!=="sets" && section!=="flash" && <header className="page-header">
         <div className="breadcrumb"><Sparkles size={15}/><span>Тренировка</span><i/> <span>{tab.name}</span></div>
         <div className="page-heading">
           <div><h1>{tab.name}</h1>{tab.description && <p>{tab.description}</p>}</div>
@@ -603,7 +615,8 @@ function TrainerContent() {
           const {notebook,progress}=update(original,oldProgress);
           return notebook===original && progress===oldProgress ? value : {...value,hanziNotebook:notebook,hanziProgress:progress};
         },requirePersistence)}/>}
-      {section==="settings" && <SettingsSelectGroup>
+      {section==="flash" && <Flash start={startFlash} store={store}/>}
+      {section==="settings" && <SettingsSelectGroup><PracticeSettings/>
         <SessionSettings value={store.settings} onChange={settings=>commit(value=>({...value,settings}))} available={available} onTopics={()=>setManageTopics(true)}/>
         <VoiceSettingsPanel target={store.settings.target}/>
         <HanziSettings associationMode={store.hanziNotebook?.associationMode} onAssociationMode={associationMode=>commit(value=>({

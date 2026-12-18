@@ -4,6 +4,7 @@ import { setWordTranslation, withWordExamples } from "./vocabulary";
 
 export const suggestionRequest = z.object({
   action:z.literal("dictionary-suggestions"),
+  preference:z.string().max(1200).optional(),
   kind:z.enum(["translation","example","synonym","phrase"]),
   term:z.string().trim().min(1).max(120),
   source:z.enum(languages),

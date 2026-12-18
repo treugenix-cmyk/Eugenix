@@ -29,7 +29,7 @@ const labels:Record<string,string>={
   亡:"утрата",古:"древний",至:"достигать",分:"делить",包:"заворачивать",中:"середина",良:"хороший",
 };
 // Radicals intentionally taught as a unit, even where IDS describes their internal strokes.
-const atomic=new Set("人木日月山水火口女子矢艹");
+const atomic=new Set([..."人木日月山水火口女子矢艹",...Object.keys(keys)]);
 export function componentCount(glyph:string,structure:Structure|undefined):number|undefined {
   if (atomic.has(glyph)) return 1;
   const parsed=structure && parseComponents(structure[0]);
@@ -40,9 +40,10 @@ export type Component={id:string;symbol:string;meaning:string;color:string};
 export type StructuralData={status:"complete"|"partial"|"unavailable";parts:Component[];areas:Region[]};
 const unavailable:StructuralData={status:"unavailable",parts:[],areas:[]};
 
-function componentMeaning(symbol:string) {
+import keys from "./kangxi.json";
+export function componentMeaning(symbol:string) {
   return labels[symbol] ?? (Object.hasOwn(characters,symbol) ? gloss(symbol as Character,"Русский") : undefined)
-    ?? (componentGlosses as Record<string,string>)[symbol] ?? "";
+    ?? (componentGlosses as Record<string,string>)[symbol] ?? (keys as Record<string,string>)[symbol] ?? "";
 }
 const arity:Record<string,number>={"⿰":2,"⿱":2,"⿲":3,"⿳":3,"⿴":2,"⿵":2,"⿶":2,"⿷":2,"⿸":2,"⿹":2,"⿺":2,"⿻":2,"⿼":2,"⿽":2,"⿾":1,"⿿":1,"㇯":2};
 function parseComponents(ids:string) {
@@ -129,7 +130,7 @@ function buildStructure(glyph:string,structure:Structure|undefined,data:StrokeDa
       const x=Math.max(0,Math.min(...xs)),y=Math.max(0,Math.min(...ys));
       const width=Math.min(1024,Math.max(...xs))-x,height=Math.min(1024,Math.max(...ys))-y;
       if (width<=0 || height<=0) return [];
-      return [{id:group.key,symbol:group.component,meaning:group.label ?? "",color:group.baseColor,
+      return [{id:group.key,symbol:group.component,meaning:group.label || componentMeaning(group.component),color:group.baseColor,
         textColor:group.textColor,darkTextColor:dark.get(group.key),x:x/1024,y:y/1024,width:width/1024,height:height/1024,strokes:group.strokes}];
     });
     return {status:!areas.length ? "unavailable" : areas.length===data.hde.light.length ? "complete" : "partial",parts:areas,areas};

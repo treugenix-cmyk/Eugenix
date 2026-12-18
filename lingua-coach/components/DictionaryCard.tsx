@@ -1,4 +1,5 @@
 "use client";
+import {openFlash} from "./Practice";
 
 import {type ReactNode} from "react";
 import {Trash2} from "lucide-react";
@@ -107,7 +108,7 @@ export function DictionaryCard({word:savedWord,settings,onDelete,deleteLabel,mem
       <div className="lex-spoken">
         <SpeechButtons id={termId} text={word.term} language={lang} label="Озвучить слово" compact/>
         <div className="lex-identity">
-          <strong><HanziEdit value={word.term} label="Редактировать слово" textTrigger maxLength={120} onSave={value=>{
+          <strong><button type="button" className="hanzi-example-text" onClick={()=>openFlash("en",word.id)}>{word.term}</button><HanziEdit hideValue value={word.term} label="Редактировать слово" maxLength={120} onSave={value=>{
             const saved=onUpdate(current=>{
               const term=value.trim();
               return term===current.term ? current : {...current,term,ipaOverride:undefined,englishLexical:undefined,optionBank:undefined};

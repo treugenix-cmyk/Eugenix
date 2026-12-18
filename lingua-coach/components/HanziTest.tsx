@@ -1,4 +1,7 @@
 "use client";
+import {Annotated} from "./Gloss";
+import {WritingReview} from "./WritingReview";
+import {useAutoWord} from "./Practice";
 import {shuffled} from "../lib/session";
 import {ExerciseSummary} from "./ExerciseSummary";
 import {useEffect,useRef,useState,type ReactNode} from "react";
@@ -65,6 +68,7 @@ function TestQuestion({item,settings,guided,visible,onResult,onNext,structures,i
     announce.current=false;
     void service.speakText(speechId,item.text,"zh");
   },[visible,service,speechId,item.text]);
+  useAutoWord("test",item.text,"zh",visible);
   const glyphs=[...item.text];
   const [data,setData]=useState<StrokeData[]>();
   const [loadFailed,setLoadFailed]=useState(false);
@@ -89,6 +93,7 @@ function TestQuestion({item,settings,guided,visible,onResult,onNext,structures,i
   const [limit]=useState(settings.errorLimit);
   const [colorScope]=useState(settings.colorScope ?? "all");
   const [colorContent]=useState(settings.colorContent ?? "both");
+  const incomplete=useRef(new Set<number>());
   const glyphErrors=useRef<number[]>([]);
   const failures=useRef(0), errors=useRef(0), resets=useRef(0), locked=useRef(false);
   const finished=useRef(false);
@@ -121,7 +126,10 @@ function TestQuestion({item,settings,guided,visible,onResult,onNext,structures,i
     pending.current=()=>{pending.current=undefined;locked.current=false;setBusy(false);done();};
     timer.current=setTimeout(()=>pending.current?.(),ms);
   }
+  const [lines,draw]=useState<Point[][]>([]);
+  const [review,analyze]=useState(false);
   function erase() {
+    draw([]);analyze(false);
     setAccepted(0);setRejected(undefined);failures.current=0;setBoardKey(key=>key+1);
   }
   function finish(result:TestResult["result"]) {
@@ -130,7 +138,7 @@ function TestQuestion({item,settings,guided,visible,onResult,onNext,structures,i
     playing.current=false;
     clearTimeout(playTimer.current);
     onResult({...recordTestResult(item.sourceId ?? item.id,result,errors.current,resets.current,usedHints.current,answer.current.views,strokeOrderViews.current),
-      glyphResults:glyphs.map((glyph,index)=>({glyph,passed:result==="passed" || index<filled,errors:glyphErrors.current[index] ?? 0}))});
+      glyphResults:glyphs.map((glyph,index)=>({glyph,passed:!incomplete.current.has(index)&&(result==="passed" || index<filled),errors:glyphErrors.current[index] ?? 0}))});
     if (result==="skipped") {
       service.stopSpeech();
       clearTimeout(timer.current);
@@ -141,6 +149,7 @@ function TestQuestion({item,settings,guided,visible,onResult,onNext,structures,i
   function stroke(points:Point[]) {
     if (!visible || finished.current || locked.current || playing.current || answer.current.open || !data) return;
     const expected=data[current];
+    if(!guided)draw(old=>[...old,points]);
     const issue=checkStroke(points,expected.medians,accepted);
     if (issue) {
       onPracticeEvent?.(issue);
@@ -155,6 +164,7 @@ function TestQuestion({item,settings,guided,visible,onResult,onNext,structures,i
     const count=accepted+1;
     setAccepted(count);
     if (count!==expected.strokes.length) return;
+    if(!guided)return;
     setFilled(current+1);
     if (trainingPhase==="guided") {
       if (current+1===glyphs.length) onPracticeEvent?.("guided");
@@ -168,8 +178,12 @@ function TestQuestion({item,settings,guided,visible,onResult,onNext,structures,i
       });
       return;
     }
+    advance();
+  }
+  function advance(){
+    setFilled(current+1);
     if (current+1===glyphs.length) {
-      finish("passed");
+      finish(incomplete.current.size?"skipped":"passed");
     } else pause(420,()=>{erase();setCurrent(value=>value+1);});
   }
   const structural=data ? glyphs.map((char,index)=>resolveStructure(char,structures[char],data[index])) : [];
@@ -226,7 +240,7 @@ function TestQuestion({item,settings,guided,visible,onResult,onNext,structures,i
       {glyphs.map((char,index)=><span key={index} lang="zh-Hans" data-active={index===filled} data-filled={index<filled}>{index<filled ? char : "—"}</span>)}
     </div>
     {guided && <div>{item.pinyin || "Пиньинь не добавлен."}</div>}
-    {active.includes("association") && (item.association ? <div className="hanzi-test-association">{item.association}</div> : <small>Ассоциация пока не сохранена.</small>)}
+    {active.includes("association") && (item.association ? <div className="hanzi-test-association"><Annotated text={item.association}/></div> : <small>Ассоциация пока не сохранена.</small>)}
     <HanziColorHints groups={!guided && colorScope==="current" ? [regions[current] ?? []] : regions}
       meaningOnly={!guided && colorContent==="meaning"}/>
     {mnemonic?.(structural.flatMap(({parts})=>parts.filter(part=>!glyphs.includes(part.symbol))))}
@@ -234,9 +248,21 @@ function TestQuestion({item,settings,guided,visible,onResult,onNext,structures,i
       {visible && (demonstration ? <StrokeBoard key="stroke-order" data={data[current]}
         phase={demonstration==="animating" ? "demo" : "study"} label="Порядок написания" regions={regions[current]} onDone={finishDemonstration}/>
         : reveal ? <StrokeBoard key="answer" data={data[current]} phase="study" label="Ответ" regions={regions[current]}/> : <StrokeBoard key={boardKey} data={data[current]} phase={trainingPhase}
-        accepted={accepted} rejected={rejected} regions={regions[current]} onStroke={busy ? undefined : stroke}
+        accepted={accepted} rejected={rejected} regions={regions[current]} onStroke={busy||accepted===data[current].strokes.length ? undefined : stroke}
         onDone={()=>{setTrainingPhase(resume.current);resume.current="guided";}}/>)}
     </div> : <div className="hanzi-loading" role="status">{loadFailed ? <button type="button" className="text-button" onClick={()=>{setLoadFailed(false);setRetry(value=>value+1);}}>Повторить загрузку черт</button> : "Загружаем черты…"}</div>}
+    {!guided&&data&&visible&&<>
+      <button className="button primary" disabled={!lines.length||busy||!!demonstration||reveal} onClick={()=>analyze(true)}>Проверить</button>
+      {review&&<WritingReview lines={lines} areas={structural[current].areas} data={data[current]} retry={erase} close={()=>analyze(false)} accept={()=>{
+        analyze(false);
+        if(accepted!==data[current].strokes.length){
+          errors.current++;
+          glyphErrors.current[current]=(glyphErrors.current[current]??0)+1;
+          incomplete.current.add(current);
+        }
+        advance();
+      }}/>}
+    </>}
     {guided && trainingPhase==="study" ? <div className="hanzi-study-nav">
       <button type="button" className="button" disabled={!previous} onClick={previous}>Предыдущее</button>
       <button type="button" className="button primary" disabled={!data} onClick={()=>setTrainingPhase("demo")}>Обучение</button>

@@ -1,4 +1,5 @@
 "use client";
+import {pref} from "./Practice";
 
 import {useEffect,useId,useLayoutEffect,useRef,useState,type ReactNode} from "react";
 import {BookOpen,Check,Languages,Lightbulb,MessagesSquare,Plus,RefreshCw,X} from "lucide-react";
@@ -12,11 +13,7 @@ export type Panel=OptionKind|"association";
 const labels:Record<Panel,string>={translation:"Переводы",example:"Примеры",synonym:"Синонимы",phrase:"Устойчивые словосочетания",association:"Ассоциации"};
 const placeholders:Record<Panel,string>={translation:"Свой перевод...",example:"Свой пример...",synonym:"Свой синоним...",phrase:"Своё словосочетание...",association:"Своя ассоциация..."};
 const limits:Record<Panel,number>={translation:240,example:600,synonym:120,phrase:240,association:1000};
-function SynonymIcon() {
-  return <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-    <path d="M10 9 6 15m8-6 4 6"/><circle cx="12" cy="6" r="3"/><circle cx="5" cy="18" r="3"/><circle cx="19" cy="18" r="3"/>
-  </svg>;
-}
+function SynonymIcon(){return <RefreshCw size={19}/> }
 const icons={translation:Languages,example:BookOpen,synonym:SynonymIcon,phrase:MessagesSquare,association:Lightbulb};
 
 export function CardActions({panel,onPanel,membership,association=false,children}:{panel:Panel|null;onPanel:(value:Panel|null)=>void;membership?:ReactNode;association?:boolean;children?:ReactNode}) {
@@ -142,7 +139,7 @@ export function useDictionarySuggestions(input:SuggestionRequest|null,cached:boo
     const request=current.current.input;
     if (!missing || !request) return;
     const controller=new AbortController();
-    service.suggestDictionary(request,controller.signal).then(({items,phraseDetails})=>{
+    service.suggestDictionary(request.kind==="phrase" && request.source==="English"?{...request,preference:pref("prompt")}:request,controller.signal).then(({items,phraseDetails})=>{
       if (!controller.signal.aborted && current.current.key===key && !current.current.onReceive(items,phraseDetails)) setStatus({key,error:"Не удалось сохранить варианты."});
     }).catch(()=>{
       if (!controller.signal.aborted) setStatus({key,error:"Не удалось получить варианты."});

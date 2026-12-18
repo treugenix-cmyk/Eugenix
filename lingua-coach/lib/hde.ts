@@ -1,3 +1,4 @@
+import keys from "./kangxi.json";
 import type {StrokeData} from "./hanzi";
 
 const root="/hde/1.0";
@@ -70,6 +71,6 @@ export async function hdeWord(term:string) {
 
 export async function hdeMnemonicComponents(term:string) {
   const glyphs=await Promise.all(Array.from(term,char=>hdeGlyph(char).catch(()=>undefined)));
-  return glyphs.flatMap(data=>data?.hde.light.flatMap(group=>group.label
+  return glyphs.flatMap(data=>data?.hde.light.map(group=>({...group,label:group.label || (keys as Record<string,string>)[group.component]})).flatMap(group=>group.label
     ? [{char:group.component.slice(0,8),meaning:group.label.slice(0,100)}] : []) ?? []).slice(0,96);
 }

@@ -1,4 +1,6 @@
 "use client";
+import {Annotated} from "./Gloss";
+import {openFlash} from "./Practice";
 
 import {useEffect,useRef,useState,type ReactNode} from "react";
 import {RefreshCw,Trash2} from "lucide-react";
@@ -203,7 +205,7 @@ export function HanziDictionaryCard({card:savedCard,notebook:savedNotebook,meani
       <div className="lex-spoken">
         <SpeechButtons id={`${card.id}-${char}`} text={char} language="zh" label="Произнести иероглиф" compact/>
         <div className="lex-identity">
-          <strong className="hanzi-card-character" lang="zh-Hans"><HanziEdit value={char} textTrigger maxLength={48}
+          <strong className="hanzi-card-character" lang="zh-Hans"><button type="button" className="hanzi-example-text" onClick={()=>openFlash("zh",card.id)}>{char}</button><HanziEdit hideValue value={char} maxLength={48}
             label="Редактировать китайское слово" onSave={onIdentity}/></strong>
           <span className="lex-reading"><HanziEdit value={savedCard.pinyin} textTrigger maxLength={150} label="Редактировать пиньинь"
             placeholder="Добавить пиньинь" onSave={value=>updateCard(current=>({...current,pinyin:value.trim()}))}/></span>
@@ -223,7 +225,7 @@ export function HanziDictionaryCard({card:savedCard,notebook:savedNotebook,meani
     {dropdown("translation")}
     <CompactOptions items={selected.synonym}/>{dropdown("synonym")}
     {associations.map(item=><div className="lex-association" key={item.id}>
-      <HanziEdit value={item.text} textTrigger multiline maxLength={1000} label="Редактировать сохранённую ассоциацию" onSave={text=>saveAssociation(text,item.id)}/>
+      <HanziEdit value={item.text} textTrigger multiline maxLength={1000} label="Редактировать сохранённую ассоциацию" onSave={text=>saveAssociation(text,item.id)}><Annotated text={item.text}/></HanziEdit>
     </div>)}
     {associationList}
     {examples()}

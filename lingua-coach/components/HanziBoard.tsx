@@ -23,8 +23,8 @@ export function useStrokeData(char:string) {
 const screenPoint=([x,y]:Point)=>[x,900-y] as Point;
 const strokePoints=(points:Point[])=>points.map(point=>screenPoint(point).join(",")).join(" ");
 
-export function StrokeBoard({data,phase,accepted=0,rejected,onStroke,onDone,label,regions=[],contour=false,showCounter=true}:{
-  label?:string;contour?:boolean;showCounter?:boolean;regions?: Region[];data:StrokeData;phase:"study"|"demo"|"guided"|"memory";accepted?:number;rejected?:Point[];
+export function StrokeBoard({children,data,phase,accepted=0,rejected,onStroke,onDone,label,regions=[],contour=false,showCounter=true}:{
+  children?:React.ReactNode;label?:string;contour?:boolean;showCounter?:boolean;regions?: Region[];data:StrokeData;phase:"study"|"demo"|"guided"|"memory";accepted?:number;rejected?:Point[];
   onStroke?:(path:Point[])=>void;onDone?:()=>void;
 }) {
   const maskId=useId();
@@ -97,6 +97,7 @@ export function StrokeBoard({data,phase,accepted=0,rejected,onStroke,onDone,labe
         <g mask={`url(#${maskId})`}><path transform="translate(0 900) scale(1 -1)" d={data.strokes[index]} className="hanzi-current"/></g>
         {dot && <circle className="hanzi-current" cx={dot[0]} cy={dot[1]} r="21"/>}
       </g>}
+      {children}
       {writing && ink.length>1 && <polyline points={strokePoints(ink)} className="hanzi-ink"/>}
       {writing && rejected && <polyline points={strokePoints(rejected)} className="hanzi-ink wrong"/>}
     </svg>

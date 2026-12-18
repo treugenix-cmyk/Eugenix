@@ -842,3 +842,23 @@ body:has(.app-shell[data-theme="dark"]) { background: #101116; }
 .topic-manager-actions { display:flex; justify-content:space-between; }
 .topic-manager-row { display:grid; grid-template-columns:minmax(0,1fr) auto auto; align-items:center; overflow-wrap:anywhere; }
 .dialogue-topic-sets { justify-content:space-between; gap:5px; }
+.practice-options,.practice-options label {display:grid;gap:12px;min-width:0}
+.practice-options {padding:clamp(10px,3vw,24px)}
+.practice-options label:has(input),.flash-head {display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+.practice-options :is(textarea,select) {border:1px solid var(--line);border-radius:10px;padding:8px;background:var(--inset);width:100%;min-width:0}
+.flash-face {display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;min-height:42dvh;padding:14px;border:1px solid var(--line);border-radius:20px;gap:15px;overflow-wrap:anywhere;cursor:pointer;touch-action:pan-y}
+.flash-face h2 {font-size:clamp(24px,7vw,46px);font-weight:700;max-width:100%}
+.flash-face small {color:var(--muted)}
+.flash-actions {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.flash-actions button,.flash-face .button,.analysis-actions button {background:var(--green-bg);color:var(--green);display:grid;justify-items:center;gap:4px;padding:10px 2px;border-radius:12px;font-size:clamp(11px,3vw,15px)}
+.flash-actions button:first-child {background:var(--red-bg);color:var(--red)}
+.flash-face .button{padding-inline:12px}
+.hanzi-lesson-word .hanzi-writing-tools,.free-tools {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:center;justify-items:center}
+.free-tools {grid-template-columns:1fr 1fr 2fr 1fr 1fr;color:var(--green);font-weight:600}
+.free-tools button {padding:9px 3px;font-size:14px}
+.free-tools button:first-child {color:var(--red)}
+.writing-review {color:var(--text);background:var(--surface);max-height:90dvh;overflow:auto;width:min(94vw,460px)}
+.review-grid,.analysis-actions {display:grid;grid-template-columns:1fr 1fr;gap:12px;position:relative;text-align:center;margin:15px 0}
+.review-grid>div {border:1px solid var(--line);border-radius:12px;overflow:hidden;padding-bottom:8px}
+.review-grid strong {display:block;background:var(--green-bg);color:var(--green);padding:6px}
+.review-grid button {position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:50%;padding:8px;background:var(--green-bg);color:var(--green)}

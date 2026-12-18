@@ -1,4 +1,5 @@
 "use client";
+import {AutoWord} from "./Practice";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Check, FileUp, LoaderCircle, Plus, RefreshCw, Search } from "lucide-react";
@@ -116,7 +117,7 @@ export function HanziCollection({cards,native,translations,onImport,onDeleteCard
       onChange={event=>setQuery(event.target.value)}/>}
     {editError && <small role="status">{editError}</small>}
     {!matches.length && <p className="empty-note">{cards.length ? "Ничего не найдено." : "Сохранённых ассоциаций пока нет."}</p>}
-    {matches.map(card=><HanziDictionaryCard key={`${card.id}:${card.char}`} card={card} notebook={notebook} meaning={meaning(card)}
+    {matches[0]&&<AutoWord mode="zh" text={matches[0].char} lang="zh"/>}{matches.map(card=><HanziDictionaryCard key={`${card.id}:${card.char}`} card={card} notebook={notebook} meaning={meaning(card)}
       membership={membership?.(card)} onUpdate={update=>onUpdate(card,update)} onIdentity={value=>editIdentity(card,value)}
       deleteLabel={onExclude ? "Убрать слово из набора" : "Удалить карточку"}
       onDelete={()=>{if (onExclude) onExclude(card.id);else if (window.confirm(`Удалить карточку «${card.char}» из коллекции?`)) onDeleteCard(card.id);}}
